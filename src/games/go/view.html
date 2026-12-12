@@ -1,0 +1,104 @@
+  <section id="view-go" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>围棋</b></nav>
+      <div class="page-actions">
+        <button class="btn plain" data-goto="home">← 返回游戏库</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>围棋 <small>GO · 神经网络 AI</small></h2>
+          <div id="go-turn" class="turn-pill">轮到你（黑）</div>
+        </div>
+        <!-- 网络权重进度：放在棋盘外，不遮挡落子区域 -->
+        <div id="go-engine-load" class="engine-load hidden">
+          <div class="el-head">
+            <span class="el-dot"></span>
+            <span id="go-engine-state">神经网络加载中…</span>
+            <b id="go-engine-pct"></b>
+          </div>
+          <div class="el-bar"><i id="go-engine-bar"></i></div>
+          <p class="el-tip">首次进入需下载约 <b>3.8MB</b> 权重（KataGo 最小网络）。加载期间<b>照常可以下棋</b>——先用内置常识棋应手。</p>
+        </div>
+        <div class="canvas-holder">
+          <canvas id="go-canvas" width="620" height="620"></canvas>
+          <div id="go-thinking" class="thinking hidden"><div class="spinner"></div>AI 思考中…</div>
+          <div id="go-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳点</div>
+        </div>
+        <div id="go-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>对局设置</h3>
+          <label class="row"><span>棋盘</span>
+            <div class="seg" id="go-size"><button data-v="9" class="on">9 路</button><button data-v="13">13 路</button><button data-v="19">19 路</button></div>
+          </label>
+          <label class="row"><span>模式</span>
+            <div class="seg" id="go-mode"><button data-v="ai" class="on">人机</button><button data-v="pvp">双人</button><button data-v="aivai">AI 互搏</button></div>
+          </label>
+          <label class="row"><span>执子</span>
+            <div class="seg" id="go-color"><button data-v="1" class="on">执黑先手</button><button data-v="2">执白后手</button></div>
+          </label>
+          <label class="row"><span>难度</span>
+            <div class="seg col4" id="go-level"><button data-v="1">简单</button><button data-v="2" class="on">普通</button><button data-v="3">困难</button><button data-v="4" class="demon">😈 恶魔</button></div>
+          </label>
+          <div class="demon-warn hidden" id="go-demon-warn">恶魔档：神经网络满火力搜索，一手可能想好几秒。</div>
+          <div class="demon-profile hidden" id="go-demon-profile">
+            <img class="demon-avatar" id="go-demon-avatar" alt="褚赢" />
+            <div class="demon-info">
+              <b>褚赢 <span class="demon-tag">恶魔</span></b>
+              <small>南梁棋圣 · 神经网络</small>
+              <p>“这一手，我算到八十手之后。”</p>
+            </div>
+          </div>
+          <label class="row"><span>引擎</span>
+            <div class="seg" id="go-engine"><button data-v="auto" class="on" title="优先使用 KataGo 神经网络；未就绪时先用常识棋应手">神经网络</button><button data-v="heuristic" title="内置常识棋（弱）；不加载、不等网络">内置常识棋</button></div>
+          </label>
+          <div class="engine-note" id="go-engine-note">神经网络加载中：先用内置常识棋应手，加载完成后自动切换。</div>
+          <div class="engine-note">规则：<b>中国规则（数子）</b> · 贴目 <b id="go-komi-text">7</b> · 禁止全局同形 · 禁止自填眼</div>
+        </div>
+        <div class="panel-block">
+          <div class="btn-grid">
+            <button id="go-new" class="btn primary">新开局</button>
+            <button id="go-undo" class="btn plain">悔棋</button>
+          </div>
+          <div class="btn-grid">
+            <button id="go-pass" class="btn plain">⊘ 虚手</button>
+            <button id="go-resign" class="btn plain">🏳️ 认输</button>
+          </div>
+          <div class="btn-grid">
+            <button id="go-hint" class="btn soft">💡 求一着</button>
+            <button id="go-estimate" class="btn soft">📊 形势判断</button>
+          </div>
+          <div class="btn-grid">
+            <button id="go-god" class="btn soft god">🙏 请神上身</button>
+            <button id="go-stop" class="btn plain">⏹ 停止互搏</button>
+          </div>
+          <div class="btn-grid">
+            <button id="go-resume" class="btn plain">↻ 继续下棋</button>
+            <button id="go-sound" class="btn plain on">🔊 音效开</button>
+          </div>
+        </div>
+        <div class="panel-block info-box">
+          <div class="info-line"><span>手数</span><b id="go-steps">0</b></div>
+          <div class="info-line"><span>提子</span><b>黑 <span id="go-capture-black">0</span> / 白 <span id="go-capture-white">0</span></b></div>
+          <div class="info-line"><span>状态</span><b id="go-status">对弈中</b></div>
+          <div class="bar"><i id="go-score-bar" style="width:50%"></i></div>
+          <div class="info-line small"><span>局势</span><b id="go-score-text">（点「形势判断」看 AI 判断）</b></div>
+        </div>
+        <div class="panel-block think-box">
+          <div class="think-head"><h4>AI 思考</h4><label class="viz-toggle"><input type="checkbox" id="go-viz"> 候选点显示</label></div>
+          <div class="think-stats" id="go-think-stats">等待 AI 行棋…</div>
+          <div class="think-progress hidden" id="go-think-progress"><i></i></div>
+          <div class="thinklog" id="go-think-log"><div class="empty">人机对战时自动输出访问量 / 胜率 / 目差 / 候选点</div></div>
+        </div>
+        <details class="rules"><summary>规则与玩法说明</summary>
+          <p>黑白轮流落子，被对方完全包围的棋块（无气）即被提掉。禁止自填无气之点（禁止自杀），禁止全局同形再现（位置超级劫）。</p>
+          <p><b>终局</b>：双方连续虚手即终局，按<b>中国规则数子</b>——盘上活子 + 围住的空点，白方另加贴目（9/13 路 7 目，19 路 7.5 目）。AI 会顺带用神经网络判断死子并按死子扣除，若不认可可点「继续下棋」接着下。</p>
+          <p><b>请神上身</b>：开启后棋盘上常驻标出<b>当前局面最佳点</b>（紫色「神」标记，满配搜索），每落一手自动重算；再点一次「送神离开」即关闭。<b>求一着</b>是单次提示（绿色「推荐」圈），<b>形势判断</b>铺出双方归属并可再点一次关闭。</p>
+          <p><b>AI 说明</b>：本地运行 KataGo 官方最小神经网络（g170-b6c96，约 3.8MB，约 103 万参数），由 TensorFlow.js 在浏览器内前向（优先 WebGPU，其次 WebGL，再退 WASM/CPU），配合 PUCT 树搜索。四档难度 = 访问量与思考时间预算；「求一着」与恶魔档为满配搜索。</p>
+        </details>
+      </aside>
+    </div>
+  </section>

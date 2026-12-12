@@ -1,0 +1,20 @@
+/* ── 军棋 · 自定义摆阵 ── */
+.jq-tray { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.jq-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--line); background: #f7faf8; border-radius: 8px;
+  padding: 5px 9px; font-size: 12px; cursor: pointer; transition: .14s;
+  color: var(--ink); font-weight: 600;
+}
+.jq-chip:hover { border-color: var(--accent); color: var(--accent-ink); }
+.jq-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 6px rgba(14,159,133,.25); }
+.jq-chip.used { opacity: .35; cursor: not-allowed; }
+.jq-chip .jq-chip-n {
+  font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; line-height: 16px;
+  border-radius: 99px; background: #e8efec; color: var(--muted); text-align: center; padding: 0 3px;
+}
+.jq-chip.on .jq-chip-n { background: var(--accent); color: #fff; }
+.setup-tip { font-size: 12px; color: var(--muted); line-height: 1.7; margin-bottom: 10px; }
+.setup-msg { font-size: 12px; color: var(--muted); background: #f2f6f5; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin-top: 2px; }
+.setup-msg.ok { color: var(--accent-ink); background: var(--accent-soft); border-color: #bfe5dc; }
+.setup-msg.err { color: var(--danger); background: var(--danger-soft); border-color: #f2c6c1; }

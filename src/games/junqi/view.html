@@ -1,0 +1,83 @@
+  <section id="view-junqi" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>军棋</b></nav>
+      <div class="page-actions">
+        <div id="jq-turn" class="turn-pill red">摆阵中</div>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>军棋 <small>JUNQI · 陆战棋</small></h2>
+          <div class="hint-line" id="jq-hint-line">点击下方兵种放入棋盘 · 点击已放的子可取回</div>
+        </div>
+        <div class="canvas-holder">
+          <canvas id="jq-canvas" width="580" height="730"></canvas>
+          <div id="jq-thinking" class="thinking hidden"><div class="spinner"></div>AI 深算中…</div>
+        </div>
+        <div id="jq-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>对局设置</h3>
+          <label class="row"><span>玩法</span>
+            <div class="seg" id="jq-style"><button data-v="open" class="on">明棋</button><button data-v="flip">揭棋</button></div>
+          </label>
+          <label class="row"><span>模式</span>
+            <div class="seg" id="jq-mode"><button data-v="ai" class="on">人机</button><button data-v="aivai">AI 互搏</button></div>
+          </label>
+          <label class="row" id="jq-color-row"><span>执子</span>
+            <div class="seg" id="jq-color"><button data-v="r" class="on">执红先行</button><button data-v="b">执蓝后走</button></div>
+          </label>
+          <label class="row"><span>难度</span>
+            <div class="seg col4" id="jq-level"><button data-v="1">简单</button><button data-v="2" class="on">普通</button><button data-v="3">困难</button><button data-v="4" class="demon">😈 恶魔</button></div>
+          </label>
+        </div>
+        <div class="panel-block" id="jq-setup">
+          <h3>自定义摆阵</h3>
+          <p class="setup-tip">点击下方兵种再点棋盘放置；点击已放的子可取回。<b>军旗</b>须入大本营，<b>地雷</b>限后两排，<b>炸弹</b>不进第一排，行营留空。放进大本营的棋子对局中不能再移动。</p>
+          <div class="jq-tray" id="jq-tray"></div>
+          <div class="btn-grid">
+            <button id="jq-random" class="btn plain">🎲 随机布阵</button>
+            <button id="jq-clear" class="btn plain">🧹 清空</button>
+          </div>
+          <div class="btn-grid">
+            <button id="jq-autofill" class="btn plain">✨ 补全空位</button>
+            <button id="jq-start" class="btn primary" disabled>⚔ 开始对战</button>
+          </div>
+          <div class="setup-msg" id="jq-setup-msg">尚未摆阵</div>
+        </div>
+        <div class="panel-block" id="jq-battle-ctl">
+          <h3>对局控制</h3>
+          <div class="btn-grid">
+            <button id="jq-new" class="btn primary">↻ 重新开局</button>
+            <button id="jq-undo" class="btn plain">↩ 悔棋</button>
+          </div>
+          <div class="btn-grid">
+            <button id="jq-hint" class="btn soft">💡 求一着</button>
+            <button id="jq-stop" class="btn plain hidden">⏹ 停止互搏</button>
+          </div>
+          <div class="btn-grid">
+            <button id="jq-sound" class="btn plain on">🔊 音效开</button>
+          </div>
+        </div>
+        <div class="panel-block info-box">
+          <div class="info-line"><span>红方兵力</span><b id="jq-rcount">25</b></div>
+          <div class="info-line"><span>蓝方兵力</span><b id="jq-bcount">25</b></div>
+          <div class="info-line"><span>回合数</span><b id="jq-moves">0</b></div>
+          <div class="info-line small"><span>状态</span><b id="jq-status">摆阵阶段</b></div>
+        </div>
+        <div class="panel-block">
+          <div class="think-head"><h4>走法记录</h4></div>
+          <div class="movelog" id="jq-log" style="max-height:220px"><div class="empty">暂无棋谱</div></div>
+        </div>
+        <div class="panel-block think-box">
+          <div class="think-head"><h4>AI 思考</h4></div>
+          <div class="think-stats" id="jq-think-stats">等待 AI 行棋…</div>
+          <div class="think-progress hidden" id="jq-think-progress"><i></i></div>
+          <div class="thinklog" id="jq-think-log"><div class="empty">对局时自动输出深度 / 节点 / 评估 / 主变</div></div>
+        </div>
+        <details class="rules" open><summary>规则速查</summary><p>每方 25 枚：<b>司令&gt;军长&gt;师长&gt;旅长&gt;团长&gt;营长&gt;连长&gt;排长&gt;工兵</b>，大吃小、同级同归于尽。<b>炸弹</b>与任何子互炸；<b>地雷</b>只有工兵能挖，其余撞上自亡；<b>军旗</b>不可移动，被扛即负。<b>行营</b>（圆圈）内的子不可被攻击；<b>大本营</b>（方框）里的子对局中不可再移动（仍可被吃）；<b>铁路</b>（双线枕木）上普通子直线滑行、工兵可任意拐弯；公路与行营斜线每次一步。布阵约束：军旗入大本营、地雷限后两排、炸弹不进第一排、行营留空。<b>司令阵亡</b>则该方军旗亮出。无子可动者判负；连续 120 步无吃子或总 500 手判和。</p><p><b>揭棋（暗棋）玩法</b>：双方棋子对对方暗置，自己始终可见己方；静默移动不翻明；交战时<b>攻方获胜则攻方不亮</b>、守方翻明，攻方阵亡则双方都翻明；暗工兵拐弯走法会自曝身份，这是揭棋的信息博弈之一。人机模式下明棋 / 揭棋都支持自定义摆阵（也可随机布阵）。</p></details>
+      </aside>
+    </div>
+  </section>

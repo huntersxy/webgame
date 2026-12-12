@@ -1,0 +1,86 @@
+  <section id="view-xiangqi" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>中国象棋</b></nav>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>中国象棋 <small>XIANGQI · 楚河汉界</small></h2>
+          <div id="xiangqi-turn" class="turn-pill red">轮到 红方 走棋</div>
+        </div>
+        <!-- 引擎加载进度：放在棋盘外面（棋盘上方），不遮挡落子区域 -->
+        <div id="xiangqi-engine-load" class="engine-load hidden">
+          <div class="el-head">
+            <span class="el-dot"></span>
+            <span id="x-engine-state">引擎加载中…</span>
+            <b id="x-engine-pct"></b>
+          </div>
+          <div class="el-bar"><i id="x-engine-bar"></i></div>
+          <p class="el-tip">加载期间<b>可以照常走棋</b>——这几手先用内置引擎应付，加载完成后自动换成神经网络。</p>
+        </div>
+        <div class="canvas-holder slim">
+          <canvas id="xiangqi-canvas" width="560" height="620"></canvas>
+          <div id="xiangqi-thinking" class="thinking hidden"><div class="spinner"></div>AI 深算中…</div>
+          <div id="xiangqi-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳走法 · 约 3 秒</div>
+        </div>
+        <div id="xiangqi-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>对局设置</h3>
+          <label class="row"><span>模式</span>
+            <div class="seg" id="x-mode"><button data-v="ai" class="on">人机</button><button data-v="pvp">双人</button><button data-v="aivai">AI 互搏</button></div>
+          </label>
+          <label class="row"><span>执子</span>
+            <div class="seg" id="x-color"><button data-v="r" class="on">执红先行</button><button data-v="b">执黑后走</button></div>
+          </label>
+          <label class="row"><span>难度</span>
+            <div class="seg col4" id="x-level"><button data-v="1">简单</button><button data-v="2" class="on">普通</button><button data-v="3">困难</button><button data-v="4" class="demon">😈 恶魔</button></div>
+          </label>
+          <label class="row"><span>引擎</span>
+            <div class="seg" id="x-engine"><button data-v="nn" class="on" title="象棋神经网络：ResNet 策略先验 + α-β 搜索（首次进页面下 8.7MB 权重）">🧠 神经网络</button><button data-v="classic" title="XQWLight 小巫师：经典 JS 引擎 + 96KB 开局库，零下载">🐘 小巫师·经典</button></div>
+          </label>
+          <div class="engine-note" id="x-engine-note">当前使用象棋神经网络（ResNet 策略先验 + α-β 搜索）。</div>
+          <div class="demon-warn hidden" id="x-demon-warn">恶魔模式：深算 + 杀棋延伸 + 全宽度搜索，只求最强。</div>
+          <div class="demon-profile hidden" id="x-demon-profile">
+            <img class="demon-avatar" id="x-demon-avatar" alt="褚赢" />
+            <div class="demon-info">
+              <b>褚赢 <span class="demon-tag">恶魔</span></b>
+              <small>南梁棋圣 · 现役最强</small>
+              <p>“一局定胜负？”</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-block">
+          <div class="btn-grid">
+            <button id="x-new" class="btn primary">重新摆棋</button>
+            <button id="x-undo" class="btn plain">悔棋</button>
+          </div>
+          <div class="btn-grid">
+            <button id="x-hint" class="btn soft">💡 求一着</button>
+            <button id="x-god" class="btn soft god">🙏 请神上身</button>
+          </div>
+          <div class="btn-grid">
+            <button id="x-flip" class="btn plain">⇅ 翻转棋盘</button>
+            <button id="x-sound" class="btn plain on">🔊 音效开</button>
+          </div>
+          <div class="btn-grid">
+            <button id="x-stop" class="btn plain">⏹ 停止互搏</button>
+          </div>
+        </div>
+        <div class="panel-block info-box">
+          <div class="info-line"><span>回合</span><b id="x-steps">1</b></div>
+          <div class="info-line"><span>状态</span><b id="x-status">红方行棋</b></div>
+          <div class="capture"><div>红方吃子：<span id="x-cap-r">—</span></div><div>黑方吃子：<span id="x-cap-b">—</span></div></div>
+          <div class="movelog" id="x-log"><div class="empty">暂无棋谱，点击棋子开始</div></div>
+        </div>
+        <div class="panel-block think-box">
+          <div class="think-head"><h4>AI 思考</h4><label class="viz-toggle"><input type="checkbox" id="x-viz" checked> 走法显示</label></div>
+          <div class="think-stats" id="x-think-stats">等待 AI 行棋…</div>
+          <div class="think-progress hidden" id="x-think-progress"><i></i></div>
+          <div class="thinklog" id="x-think-log"><div class="empty">对局时自动输出深度 / 节点 / 评估 / 主变</div></div>
+        </div>
+        <details class="rules"><summary>走法速查</summary><p>马走日（蹩腿不行）、象走田（不过河）、士走斜（不出宫）、将不出宫、炮隔子打、兵过河可平移。困毙、绝杀皆判负。</p></details>
+      </aside>
+    </div>
+  </section>

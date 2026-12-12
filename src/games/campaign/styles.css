@@ -1,0 +1,25 @@
+/* ── Campaign ── */
+.camp-progress { margin-bottom: 12px; }
+.camp-progress span { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; }
+.camp-list { display: flex; flex-direction: column; gap: 8px; }
+.camp-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: #f7faf8; border: 1px solid var(--line); cursor: pointer; transition: .16s; text-align: left; width: 100%; color: var(--ink); font: inherit; }
+.camp-card:hover { border-color: #bcd6cf; transform: translateY(-1px); }
+.camp-card .n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.camp-card .t { flex: 1; min-width: 0; }
+.camp-card .t b { display: block; font-size: 13px; }
+.camp-card .t small { display: block; font-size: 11px; color: var(--faint); }
+.camp-card .st { font-size: 15px; }
+.camp-card.current { background: var(--accent-soft); border-color: #bfe5dc; }
+.camp-card.current .n { background: var(--accent); border-color: var(--accent); color: #fff; }
+.camp-card.done { opacity: .8; }
+.camp-card.done .st { color: #22c55e; }
+.camp-card.locked { opacity: .55; cursor: not-allowed; }
+.camp-card.locked:hover { transform: none; border-color: var(--line); }
+
+.camp-ai-card p { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 8px 0; }
+.camp-ai-head { display: flex; gap: 10px; align-items: center; }
+.camp-ai-emoji { font-size: 26px; }
+.camp-ai-head b { display: block; font-size: 14px; }
+.camp-ai-head small { display: block; font-size: 11px; color: var(--faint); }
+.camp-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.camp-tags span { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: #f2f6f5; border: 1px solid var(--line); color: var(--muted); }

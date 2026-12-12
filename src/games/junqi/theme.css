@@ -1,0 +1,10 @@
+/* ── 军棋摆阵托盘 ── */
+.jq-chip {
+  border: 1.5px solid var(--doodle); background: #fff;
+  border-radius: 10px 13px 10px 14px / 13px 10px 14px 10px;
+  box-shadow: 1.5px 2px 0 rgba(52, 58, 64, .3);
+}
+.jq-chip:hover { transform: translate(-.5px, -1px); box-shadow: 2.5px 3px 0 rgba(52, 58, 64, .55); }
+.jq-chip.on { background: var(--accent-soft); box-shadow: 2px 2.5px 0 rgba(52, 58, 64, .85); }
+.setup-msg.ok { border-style: solid; border-color: var(--accent-ink); background: var(--accent-soft); }
+.setup-msg.err { border-style: solid; border-color: var(--danger); background: var(--danger-soft); }

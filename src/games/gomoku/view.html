@@ -1,0 +1,86 @@
+  <section id="view-gomoku" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>五子棋</b></nav>
+      <div class="page-actions">
+        <button class="btn plain" data-goto="campaign">⚔ 战役模式</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>五子棋 <small>GOMOKU · 15×15</small></h2>
+          <div id="gomoku-turn" class="turn-pill">轮到 黑方 落子</div>
+        </div>
+          <!-- 引擎加载进度：放在棋盘外面（棋盘上方），不遮挡落子区域 -->
+          <div id="gomoku-engine-load" class="engine-load hidden">
+            <div class="el-head">
+              <span class="el-dot"></span>
+              <span id="g-engine-state">引擎加载中…</span>
+              <b id="g-engine-pct"></b>
+            </div>
+            <div class="el-bar"><i id="g-engine-bar"></i></div>
+            <p class="el-tip">加载期间<b>可以照常下棋</b>——这几手先用内置引擎应付，加载完成后自动换成 Rapfi。</p>
+          </div>
+        <div class="canvas-holder">
+          <canvas id="gomoku-canvas" width="620" height="620"></canvas>
+          <div id="gomoku-thinking" class="thinking hidden"><div class="spinner"></div>AI 思考中…</div>
+          <div id="gomoku-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳点 · 约 3 秒</div>
+        </div>
+        <div id="gomoku-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>对局设置</h3>
+          <label class="row"><span>模式</span>
+            <div class="seg" id="g-mode"><button data-v="ai" class="on">人机</button><button data-v="pvp">双人</button><button data-v="aivai">AI 互搏</button></div>
+          </label>
+          <label class="row"><span>执子</span>
+            <div class="seg" id="g-color"><button data-v="1" class="on">执黑先手</button><button data-v="2">执白后手</button></div>
+          </label>
+          <label class="row"><span>难度</span>
+            <div class="seg col4" id="g-level"><button data-v="1">简单</button><button data-v="2" class="on">普通</button><button data-v="3">困难</button><button data-v="4" class="demon">😈 恶魔</button></div>
+          </label>
+          <div class="demon-warn hidden" id="g-demon-warn">恶魔模式：Rapfi 引擎全火力搜索，不保证你能赢。</div>
+          <div class="demon-profile hidden" id="g-demon-profile">
+            <img class="demon-avatar" id="g-demon-avatar" alt="褚赢" />
+            <div class="demon-info">
+              <b>褚赢 <span class="demon-tag">恶魔</span></b>
+              <small>南梁棋圣 · 引擎 v3</small>
+              <p>“开局即中盘，你准备好了吗。”</p>
+            </div>
+          </div>
+          <label class="row"><span>引擎</span>
+            <div class="seg" id="g-engine"><button data-v="auto" class="on" title="优先 Rapfi 引擎（高难）；Rapfi 未就绪时先用内置 JS（简单）应手">自动·高难</button><button data-v="js" title="内置 JS 引擎（简单）；不加载、不等待 Rapfi">内置 JS·简单</button></div>
+          </label>
+          <div class="engine-note" id="g-engine-note">自动：优先 Rapfi（高难）；加载完成前先用内置 JS 引擎（简单）应手。</div>
+        </div>
+        <div class="panel-block">
+          <div class="btn-grid">
+            <button id="g-new" class="btn primary">新开局</button>
+            <button id="g-undo" class="btn plain">悔棋</button>
+          </div>
+          <div class="btn-grid">
+            <button id="g-hint" class="btn soft">💡 求一着</button>
+            <button id="g-god" class="btn soft god">🙏 请神上身</button>
+          </div>
+          <div class="btn-grid">
+            <button id="g-sound" class="btn plain on">🔊 音效开</button>
+            <button id="g-stop" class="btn plain">⏹ 停止互搏</button>
+          </div>
+        </div>
+        <div class="panel-block info-box">
+          <div class="info-line"><span>步数</span><b id="g-steps">0</b></div>
+          <div class="info-line"><span>状态</span><b id="g-status">对弈中</b></div>
+          <div class="bar"><i id="g-score-bar" style="width:50%"></i></div>
+          <div class="info-line small"><span>局势</span><b id="g-score-text">均势</b></div>
+        </div>
+        <div class="panel-block think-box">
+          <div class="think-head"><h4>AI 思考</h4><label class="viz-toggle"><input type="checkbox" id="g-viz"> 候选点显示</label></div>
+          <div class="think-stats" id="g-think-stats">等待 AI 行棋…</div>
+          <div class="think-progress hidden" id="g-think-progress"><i></i></div>
+          <div class="thinklog" id="g-think-log"><div class="empty">人机对战时自动输出深度 / 节点 / 评估 / 候选</div></div>
+        </div>
+          <details class="rules"><summary>规则说明</summary><p>黑白轮流落子，横、竖、斜任一方向先连成五子者胜。支持悔棋与提示；四档难度对应引擎棋力与思考时间，恶魔级满火力搜索。</p></details>
+      </aside>
+    </div>
+  </section>

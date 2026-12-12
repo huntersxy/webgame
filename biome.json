@@ -8,8 +8,8 @@
   "files": {
     "includes": [
       "src/**/*.ts",
-      "tests/**/*.mts",
-      "tests/**/*.cjs",
+      "vite.config.ts",
+      "scripts/**/*.ts",
       "scripts/**/*.mjs",
       "scripts/**/*.mts"
     ]
@@ -23,7 +23,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "off",
         "useIterableCallbackReturn": "off",

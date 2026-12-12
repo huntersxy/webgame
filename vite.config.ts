@@ -5,6 +5,7 @@ import { constants as zlibConstants } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { compression } from 'vite-plugin-compression2';
 import { VitePWA } from 'vite-plugin-pwa';
+import { htmlViews } from './scripts/build/html-views.ts';
 
 // Rapfi 多线程 WASM 引擎依赖 SharedArrayBuffer，浏览器要求页面处于
 // cross-origin isolated 状态（服务器必须返回这两个响应头）。
@@ -28,7 +29,7 @@ const ENGINE_DIRS = ['rapfi', 'go', 'xqnn', 'xqwlight', 'egaroucid', 'ddz', 'ort
 
 /** 运行时缓存的 URL 匹配（不锚定行首，兼容部署到子目录的情况）
  *  覆盖各引擎目录；onnxruntime 的 glue/二进制现在也在 /ort/ 下，
- *  改走 public/ 是为了避开静态主机对 .mjs 的 MIME 缺失（见 src/ai/ddz-worker.ts）。 */
+ *  改走 public/ 是为了避开静态主机对 .mjs 的 MIME 缺失（见 src/games/ddz/worker.ts）。 */
 const engineAssetPattern = new RegExp(`/(${ENGINE_DIRS.join('|')})/`);
 
 /**
@@ -109,7 +110,7 @@ function dropInertOrtWasm(): Plugin {
 }
 
 export default defineConfig({
-  // 供 src/pwa.ts 拼 Service Worker 的版本化 URL
+  // 供 src/app/pwa.ts 拼 Service Worker 的版本化 URL
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),
   },
@@ -118,7 +119,7 @@ export default defineConfig({
     outDir: 'dist',
     // hidden：仍产出 .map 供本地与 DevTools 排查，但 JS 里不写
     // sourceMappingURL——生产站不因此暴露可直接下载的源码，
-    // CI 上传前还会把 .map 整个删掉（见 .github/workflows/deploy.yml）。
+    // 静态部署时可以排除 .map。
     sourcemap: 'hidden',
     // Oxc 压缩器（Rust 实现），比 esbuild 更快且压缩率略好
     minify: 'oxc',
@@ -127,6 +128,7 @@ export default defineConfig({
     format: 'es',
   },
   plugins: [
+    htmlViews(),
     // ── 预压缩（两档，因为 wasm 的性价比拐点明显更低）────────────────────
     // 产物同时带 .br 与 .gz：nginx 用 brotli_static / gzip_static 直接下发，
     // 省掉每次请求的运行时压缩；没有 brotli 模块的环境还能退回 gzip。
@@ -158,13 +160,13 @@ export default defineConfig({
     }),
     VitePWA({
       strategies: 'generateSW',
-      // 注册由 src/pwa.ts 负责（要带版本化 URL），这里别注入任何东西。
+      // 注册由 src/app/pwa.ts 负责（要带版本化 URL），这里别注入任何东西。
       // registerType 仍需设成 prompt：它决定生成的 sw.js 不自动 skipWaiting，
       // 而是等页面发 SKIP_WAITING 消息——对局中途被刷新会毁掉一盘棋。
       registerType: 'prompt',
       injectRegister: null,
       manifestFilename: 'manifest.webmanifest',
-      // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/assets/ 里带哈希的
+      // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/shared/assets/ 里带哈希的
       // 构建产物（恶魔头像就在那儿）；而 public/ 下的图标已被上面的 png glob 覆盖。
       manifest: {
         id: '/',
@@ -208,7 +210,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        // 自动 skipWaiting：新版本装好即接管，配合 src/pwa.ts 的自动刷新。
+        // 自动 skipWaiting：新版本装好即接管，配合 src/app/pwa.ts 的自动刷新。
         // 早先设成 false（等玩家点提示）在纯静态站点上会自锁——入口 HTML 里的
         // 构建号来自被旧 SW 缓存的 HTML，永远不变，新 SW 便永远停在 waiting。
         skipWaiting: true,

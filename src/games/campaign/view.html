@@ -1,0 +1,45 @@
+  <section id="view-campaign" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><a href="#/gomoku" data-goto="gomoku">五子棋</a><span>/</span><b>战役模式</b></nav>
+      <div class="page-actions">
+        <button class="btn plain" data-goto="gomoku">← 返回对弈</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>五子棋战役 <small>CAMPAIGN · 风格对决</small></h2>
+          <div id="camp-turn" class="turn-pill">轮到 黑方 落子</div>
+        </div>
+        <div class="canvas-holder">
+          <canvas id="camp-canvas" width="620" height="620"></canvas>
+          <div id="camp-thinking" class="thinking hidden"><div class="spinner"></div>对手正在布防…</div>
+        </div>
+        <div id="camp-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>战役进度</h3>
+          <div class="camp-progress"><span id="camp-progress-text">已通关 0 / 5</span><div class="bar"><i id="camp-progress-bar" style="width:0%"></i></div></div>
+          <div class="camp-list" id="camp-list"></div>
+        </div>
+        <div class="panel-block camp-ai-card" id="camp-ai-card">
+          <div class="camp-ai-head"><span class="camp-ai-emoji">🏰</span><div><b id="camp-ai-name">严防死守</b><small id="camp-ai-style">纯防守 · 堡垒拦截</small></div></div>
+          <p id="camp-ai-desc">它从不主动进攻，只筑墙。你的每一步进攻都会被提前算死——先破防，再取胜。</p>
+          <div class="camp-tags" id="camp-ai-tags"><span>玩家威胁 ×3 惩罚</span><span>只认杀棋</span><span>深度4</span></div>
+        </div>
+        <div class="panel-block">
+          <div class="btn-grid">
+            <button id="camp-new" class="btn primary">重开本关</button>
+            <button id="camp-undo" class="btn plain">悔棋</button>
+          </div>
+        </div>
+        <div class="panel-block think-box">
+          <div class="think-head"><h4>对手动向</h4></div>
+          <div class="think-stats" id="camp-stats">等待对局开始…</div>
+          <div class="thinklog" id="camp-log"><div class="empty">击败守关者解锁后续关卡</div></div>
+        </div>
+        <details class="rules"><summary>战役规则</summary><p>战役中你执黑先手，对战不同风格的守关 AI。每关风格不同——有的只守不攻，有的疯狂抢攻。破防获胜即通关，进度自动保存。</p></details>
+      </aside>
+    </div>
+  </section>

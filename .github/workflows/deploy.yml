@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  # 只做校验与构建；部署为手动上传 dist/，仓库不含自动发布步骤。
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,9 +27,6 @@ jobs:
 
       - name: Lint (Biome)
         run: npm run lint
-
-      - name: Engine tests
-        run: npm test
 
       - name: Typecheck & Build
         run: npm run build

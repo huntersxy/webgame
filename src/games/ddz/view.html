@@ -1,0 +1,141 @@
+  <section id="view-ddz" class="view">
+    <div class="page-head">
+      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>斗地主</b></nav>
+      <div class="page-actions">
+        <button class="btn plain" data-goto="home">← 返回游戏库</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="board-wrap">
+        <div class="board-head">
+          <h2>斗地主 <small>DOU DI ZHU · DouZero 神经网络 AI</small></h2>
+          <div id="ddz-turn" class="turn-pill">叫分中…</div>
+        </div>
+        <div id="ddz-engine-load" class="engine-load hidden">
+          <div class="el-head">
+            <span class="el-dot"></span>
+            <span id="ddz-engine-state">AI 模型加载中…</span>
+            <b id="ddz-engine-pct"></b>
+          </div>
+          <div class="el-bar"><i id="ddz-engine-bar"></i></div>
+          <p class="el-tip">首次进入需下载约 <b>17MB</b> 模型（DouZero WP 三个角色网络，每个 &lt;10MB）。加载期间<b>照常可以出牌</b>——先用内置牌理顶着打。</p>
+        </div>
+
+        <!-- ═══ 牌桌 ═══ -->
+        <div class="ddz-table" id="ddz-table">
+          <div class="ddz-felt"></div>
+          <div class="ddz-table-inner">
+
+          <div class="ddz-seat ddz-seat-left" id="ddz-seat-2">
+            <div class="ddz-seat-head">
+              <div class="ddz-portrait">
+                <img class="ddz-avatar-img" src="/ddz/ui/avatar-left.png" alt="">
+                <img class="ddz-avatar-ring" src="/ddz/ui/ring-wood.png" alt="">
+                <img class="ddz-crown hidden" src="/ddz/ui/crown.png" alt="">
+              </div>
+              <div class="ddz-seat-meta">
+                <b id="ddz-name-2">电脑·左家</b>
+                <span id="ddz-role-2" class="ddz-role hidden">地主</span>
+              </div>
+            </div>
+            <div class="ddz-seat-count" id="ddz-cnt-2"><i>17</i></div>
+            <div id="ddz-played-2" class="ddz-played seat-played"></div>
+          </div>
+
+          <div class="ddz-seat ddz-seat-right" id="ddz-seat-1">
+            <div class="ddz-seat-head">
+              <div class="ddz-portrait">
+                <img class="ddz-avatar-img" src="/ddz/ui/avatar-right.png" alt="">
+                <img class="ddz-avatar-ring" src="/ddz/ui/ring-wood.png" alt="">
+                <img class="ddz-crown hidden" src="/ddz/ui/crown.png" alt="">
+              </div>
+              <div class="ddz-seat-meta">
+                <b id="ddz-name-1">电脑·右家</b>
+                <span id="ddz-role-1" class="ddz-role hidden">地主</span>
+              </div>
+            </div>
+            <div class="ddz-seat-count" id="ddz-cnt-1"><i>17</i></div>
+            <div id="ddz-played-1" class="ddz-played seat-played right"></div>
+          </div>
+
+          <div class="ddz-center" id="ddz-center">
+            <div class="ddz-bottom-row">
+              <span class="ddz-bottom-label">底 牌</span>
+              <div id="ddz-bottom" class="ddz-bottom"></div>
+            </div>
+            <div class="ddz-multiplier" id="ddz-multiplier">
+              <span class="ddz-mult-label">倍</span><b id="ddz-mult-big">×1</b>
+            </div>
+            <div id="ddz-bidbar" class="ddz-bidbar hidden">
+              <span class="ddz-bid-title">叫分</span>
+              <button class="ddz-bid-btn" data-bid="0">不叫</button>
+              <button class="ddz-bid-btn" data-bid="1">1 分</button>
+              <button class="ddz-bid-btn" data-bid="2">2 分</button>
+              <button class="ddz-bid-btn go" data-bid="3">3 分</button>
+            </div>
+          </div>
+
+          <div class="ddz-seat ddz-seat-bottom" id="ddz-seat-0">
+            <div class="ddz-my-row">
+              <div class="ddz-seat-head ddz-seat-head-me">
+                <div class="ddz-portrait">
+                  <img class="ddz-avatar-img" src="/ddz/ui/avatar-you.png" alt="">
+                  <img class="ddz-avatar-ring" id="ddz-my-ring" src="/ddz/ui/ring-wood.png" alt="">
+                  <img class="ddz-crown hidden" id="ddz-my-crown" src="/ddz/ui/crown.png" alt="">
+                </div>
+                <div class="ddz-seat-meta">
+                  <b>你</b>
+                  <span id="ddz-role-0" class="ddz-role hidden">地主</span>
+                </div>
+              </div>
+              <div class="ddz-seat-count me" id="ddz-cnt-0"><i>17</i></div>
+              <div id="ddz-played-0" class="ddz-played my-played"></div>
+            </div>
+            <div id="ddz-hand" class="ddz-hand"></div>
+          </div>
+
+          </div>
+        </div>
+
+        <div class="ddz-actions">
+          <button id="ddz-pass" class="ddz-btn ddz-btn-pass" disabled><i>⊘</i><span>不出</span></button>
+          <button id="ddz-play" class="ddz-btn ddz-btn-play" disabled><i>▶</i><span>出牌</span></button>
+          <button id="ddz-hint" class="ddz-btn ddz-btn-hint" disabled><i>💡</i><span>提示</span></button>
+        </div>
+        <div id="ddz-result" class="result-banner hidden"></div>
+      </div>
+      <aside class="panel">
+        <div class="panel-block">
+          <h3>对局设置</h3>
+          <label class="row"><span>引擎</span>
+            <div class="seg" id="ddz-engine"><button data-v="auto" class="on" title="优先使用 DouZero 神经网络；未就绪时先用内置牌理顶着打">DouZero AI</button><button data-v="heuristic" title="内置牌理启发式（弱）；不加载、不等模型">内置牌理</button></div>
+          </label>
+          <div class="engine-note" id="ddz-engine-note">模型加载中：先用内置牌理应战，加载完成后自动切换。</div>
+          <div class="engine-note">规则：<b>标准三人斗地主</b> · 叫分定地主 · 炸弹/王炸翻倍 · 春天再翻倍</div>
+        </div>
+        <div class="panel-block">
+          <div class="btn-grid ddz-btn-grid">
+            <button id="ddz-new" class="btn primary">新开一局</button>
+            <button id="ddz-sound" class="btn plain on">🔊 音效开</button>
+            <button id="ddz-bgm" class="btn plain">🎵 音乐关</button>
+          </div>
+        </div>
+        <div class="panel-block info-box">
+          <div class="info-line"><span>身份</span><b id="ddz-side">叫分中</b></div>
+          <div class="info-line"><span>底分</span><b id="ddz-base">—</b></div>
+          <div class="info-line"><span>倍数</span><b id="ddz-mult">×1</b></div>
+          <div class="info-line"><span>本局得分</span><b id="ddz-score">—</b></div>
+        </div>
+        <div class="panel-block">
+          <h4 class="log-head">对局记录</h4>
+          <div class="thinklog" id="ddz-log"><div class="empty">叫分与出牌会记录在这里</div></div>
+        </div>
+        <details class="rules"><summary>规则与玩法说明</summary>
+          <p>三人一副牌：每人 17 张，留 3 张底牌。轮流<b>叫分</b>（0~3 分），最高分者当<b>地主</b>拿走底牌，另外两家是一伙的「农民」。地主先出，任意合法牌型皆可；下家要出<b>同型更大</b>或用<b>炸弹</b>压，都压不起就「不出」。先出完手牌的一方获胜。</p>
+          <p><b>牌型</b>：单张、对子、三张、三带一、三带二、顺子（≥5 张，不含 2 和王）、连对（≥3 对）、飞机（连续三张，可带同数单/对）、四带二（可带两单或两对）、炸弹（四张同点）、王炸（双王，最大）。炸弹与王炸可以压任何非炸弹牌型，且每出一次<b>倍数翻倍</b>；地主一张未出（春天）或农民只让地主出一手（反春）再翻倍。</p>
+          <p><b>计分</b>：最终得分 = 底分（叫分值）× 倍数。地主赢 ±2 份，农民各 ±1 份。</p>
+          <p><b>AI 说明</b>：对手由本地运行的 <b>DouZero WP</b>（ICML 2021 开源斗地主冠军模型，Apache-2.0）驱动，三个角色网络（地主 / 地主上家 / 地主下家）各约 6MB，由 onnxruntime-web 在 Web Worker 内前向推理，全程离线。模型就绪前先用内置牌理启发式应战。</p>
+        </details>
+      </aside>
+    </div>
+  </section>

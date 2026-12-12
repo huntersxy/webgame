@@ -5,6 +5,12 @@ dist/
 .vite/
 /.workbuddy
 
+# 由 scripts/build/copy-*.mts 在 predev / prebuild 时从 node_modules 复制进来的运行时，
+# 不是源文件：版本随 package.json 走，删了重装依赖 + 重新构建即可再生，不必入库。
+# （Ruffle 的 public/ruffle/ 是特例：文件名带内容哈希、升级时脚本会自动清理旧文件。）
+/public/go/tfjs/
+/public/ort/
+
 # EdgeOne 部署工具在本地产出的链接文件与暂存副本（含整份构建产物，约 50MB）。
 # 以后若用 token 登录，凭据也可能落在这里，务必保持忽略。
 .edgeone/

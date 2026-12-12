@@ -12,7 +12,7 @@
 ![PWA](https://img.shields.io/badge/PWA-%E5%8F%AF%E5%AE%89%E8%A3%85-5A0FC8?logo=pwa&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-2ea44f)
 
-**五子棋** · **围棋** · **中国象棋** · **军棋（陆战棋）** · **龙卷风牧场** · **战役**
+**五子棋** · **围棋** · **中国象棋** · **黑白棋** · **军棋（陆战棋）** · **斗地主** · **龙卷风牧场** · **战役**
 
 </div>
 
@@ -37,7 +37,7 @@
 - **Canvas 2D 渲染** — 木纹棋盘、落子动画、思考过程可视化（深度 / 节点 / 评估 / 主变 / 访问量）
 - **Flash 原版游戏免插件运行** — 《龙卷风牧场》以原始 SWF 文件随站点分发，由 [Ruffle](https://ruffle.rs)（Rust 编写、编译为 WebAssembly 的 Flash 播放器）在浏览器内解释执行。播放器内核按需加载并由 Service Worker 缓存，不依赖任何第三方站点
 - **程序化音效** — Web Audio 实时合成；音频文件只用于两处配乐（恶魔主题、斗地主牌桌），均按需缓存
-- **程序化美术** — 斗地主的牌面、桌布、木框、头像、按钮全部由 `scripts/gen-ddz-art.py` 生成，仓库不存第三方 UI 素材
+- **程序化美术** — 斗地主的牌面、桌布、木框、头像、按钮全部由 `scripts/assets/gen-ddz-art.py` 生成，仓库不存第三方 UI 素材
 - **触控与鼠标统一** — Pointer 事件一套代码，手机可直接开局
 - **模型随站点分发** — 推理权重均为静态资源，无外部服务调用
 - **预压缩分发** — 构建同时产出 brotli 与 gzip 副本，nginx 直接静态下发；WASM 也在压缩范围内（首启少下约 3.2MB）
@@ -58,11 +58,10 @@ npm run lint       # Biome 静态检查
 npm run check      # Biome 检查 + 格式检查
 npm run format     # Biome 自动格式化
 npm run icons      # 重新生成 PWA 图标（改品牌色后用）
-npm test           # 11 套引擎自测，共 523 项
-npm test -- othello    # 只跑其中一套（套件名见 scripts/run-tests.mjs）
+npm run typecheck  # 检查浏览器代码与 TypeScript 构建脚本
 ```
 
-以下脚本用 headless Edge 驱动真实页面，需先跑起 `npm run preview`（或 dev server）。它们不在 CI 里执行——CI 只跑 lint、单测与构建，不引入浏览器依赖。
+以下脚本用无头 Edge 验证真实页面。站点回归默认访问生产预览地址，黑白棋冒烟默认访问开发服务器。龙卷风冒烟会从已生成的 `dist/` 启动临时服务器。
 
 ```bash
 npm run test:othello:smoke    # 黑白棋浏览器冒烟
@@ -70,7 +69,6 @@ npm run test:tornado:smoke    # 龙卷风：Flash 播放器装配、画面内容
 npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 ```
 
-测试分布：五子棋 29 · 军棋 66 · Rapfi 18 · 象棋 FEN 16 · 象棋 α-β 8 · 象棋神经网络 32 · XQWLight 22 · 斗地主 77 · 黑白棋 27 · 黑白棋控制器 15 · 围棋 95。
 
 ## AI 引擎
 
@@ -78,7 +76,7 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 - **网络**：KataGo 官方最小的正式网络 `g170-b6c96`（3.8MB，6 个残差块 × 96 通道，约 103 万参数），由 TensorFlow.js 在浏览器内前向推理
 - **推理后端**：WebGPU → WebGL → WASM → CPU 依次降级；后端能力不足时自动下调访问量，并在界面上标注实际使用的引擎
-- **后端调优**：这个网络的开销几乎全在卷积上，因此按后端打开针对性开关（WebGPU 的 `WEBGPU_CONV_SEPARATE_IM2COL_SHADER`、WebGL 的 `WEBGL_USE_SHAPES_UNIFORMS`，集中在 `src/ai/backend-tuning.ts`，必须在 `setBackend` 之前写入才生效）
+- **后端调优**：这个网络的开销几乎全在卷积上，因此按后端打开针对性开关（WebGPU 的 `WEBGPU_CONV_SEPARATE_IM2COL_SHADER`、WebGL 的 `WEBGL_USE_SHAPES_UNIFORMS`，集中在 `src/shared/ai/backend-tuning.ts`，必须在 `setBackend` 之前写入才生效）
 - **批处理按后端自适应**：GPU 上一次前向的固定开销（提交命令 + 读回）远大于算力本身，批开大一倍能摊薄它、同样的时间预算多跑几次访问；WASM / CPU 没有这段开销可摊，保持小批以免抬高落子延迟
 - **换尺寸预热**：WebGL / WebGPU 的卷积着色器按张量形状编译，故 9 / 13 / 19 路各预热一次，玩家中途换棋盘不会卡第一手
 - **权重加载**：`.bin.gz` 用浏览器原生 `DecompressionStream` 解压，权重为 fp32；约 3.8MB，仅在进入围棋页时获取
@@ -113,7 +111,7 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 - [Rapfi](https://github.com/dhbloo/rapfi)（Gomocup 顶级引擎，GPL-3.0）的官方 WebAssembly 版本，含 mix9svq NNUE 评估权重，共约 12MB，随站点分发
 - 服务器返回 COOP/COEP 响应头时自动启用多线程构建，否则使用单线程构建
 - 四档难度映射到引擎协议的棋力档与每手时间预算；协议层无状态，每手重放棋盘，兼容悔棋与重开
-- 兜底：内置 JS 引擎（`src/gomoku/`，迭代加深 α-β + PVS + VCF）
+- 兜底：内置 JS 引擎（`src/games/gomoku/`，迭代加深 α-β + PVS + VCF）
 - 恶魔档固定使用 Rapfi，引擎未就绪时该档位不可选
 
 ### 黑白棋
@@ -142,11 +140,11 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 - **兜底**：模型加载完成前由内置牌理启发式应战（跟最小、不拆炸弹、对手将走完才交炸弹）；叫分走手牌强度评分表（大王 4 + 小王 3 + 火箭 4 + 炸弹 8 + 2×3 + A×1，≥18 叫 3 分）
 - **计分**：底分（叫分值）× 倍数（每次炸弹翻倍，春天/反春再 ×2），地主 ±2 份、农民各 ±1 份
 
-牌桌美术全部由 `scripts/gen-ddz-art.py` 生成，输出到 `public/ddz/`：
+牌桌美术全部由 `scripts/assets/gen-ddz-art.py` 生成，输出到 `public/ddz/`：
 
 - **牌面**：Wikimedia Commons 的公有领域牌面矢量图「English pattern playing cards deck」按 13×4 网格拆成 52 张，与程序化绘制的两张王一起拼成雪碧图 `cards.png`（8 列网格，每格 128×192）
 - **UI 元件**：桌布（`felt.jpg`）、木质外框（`frame.png`）、牌背、头像、头像框、地主帽、按钮底、徽章、筹码，由 Pillow 程序化绘制
-- **重跑**：`python scripts/gen-ddz-art.py`，需要 Pillow 与本机的 Chrome / Edge（用于光栅化矢量牌面，可用 `CHROME_BIN` 指定路径）
+- **重跑**：`python scripts/assets/gen-ddz-art.py`，需要 Pillow 与本机的 Chrome / Edge（用于光栅化矢量牌面，可用 `CHROME_BIN` 指定路径）
 
 牌桌 BGM 为 `public/ddz/bgm/ddz-theme.mp3`（经典斗地主配乐），默认关闭，由面板的「音乐」开关控制；与牌面同属 `/ddz/` 目录，走 Service Worker 的运行时缓存。
 
@@ -154,157 +152,56 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 这一页运行的是原作 Flash 小游戏《龙卷风牧场》本体，不是重制版。游戏以原始 SWF 文件随站点分发，由 [Ruffle](https://ruffle.rs) 在浏览器内解释执行——访客不需要安装 Flash 插件，也不需要访问任何第三方站点。
 
-- **播放器**：Ruffle 编译为 WebAssembly，运行时（脚本 + 两个内核变体）由 `scripts/copy-ruffle.mjs` 从 npm 包同步到 `public/ruffle/`。`ruffle.js` 在运行时按内容哈希名去 `fetch` 自己的 core 分块与 `.wasm`，这些引用打包器看不见，因此必须原样放在 `public/` 下
-- **内核选择**：Ruffle 启动时先探测 WebAssembly 扩展（SIMD、符号扩展、饱和浮点等），全部具备才取 SIMD 内核，否则回退通用内核，因此两个 `.wasm` 都要分发
+- **播放器**：Ruffle 编译为 WebAssembly，运行时（`ruffle.js` + 带内容哈希的 SIMD core 分块与 `.wasm`）由 `scripts/build/copy-ruffle.mts` 从 npm 包同步到 `public/ruffle/`。`ruffle.js` 在运行时按哈希名 `fetch` 这些文件，打包器看不见这些引用，因此必须原样放在 `public/` 下
+- **内核选择**：只分发 SIMD 内核（不再拷贝约 23MB 的 vanilla 兜底）。Ruffle 启动时探测 bulk-memory / reference-types / trunc_sat / sign-ext / SIMD，现代浏览器全部原生支持；探测不过的极老环境会明确报错，不会静默播放失败，也不影响其余游戏
 - **加载时机**：脚本在进入本页时才注入，不影响首屏与其余游戏；内核与游戏本体走 Service Worker 的运行时 `CacheFirst`，首次进入后即落盘，之后断网也能玩
 - **外链拦截**：游戏内有指向原站点的链接，统一配置为 `openUrlMode: "deny"`，点击不会把访客带离本站
-- **浏览器冒烟**：`npm run test:tornado:smoke` 用 headless Edge 打开真实页面，确认播放器挂载、画面有实际内容、点击能推进游戏，且 `ruffle.js` / `.wasm` / `.swf` 全部来自本站。像素判定走截图解码（`scripts/png.mjs`）——Ruffle 的画布是 WebGL2 且未开 `preserveDrawingBuffer`，在页面里 `drawImage` 读回来恒为全透明
+- **浏览器冒烟**：`npm run test:tornado:smoke` 用 headless Edge 打开真实页面，确认播放器挂载、画面有实际内容、点击能推进游戏，且 `ruffle.js` / `.wasm` / `.swf` 全部来自本站。像素判定走截图解码（`scripts/smoke/png.mjs`）——Ruffle 的画布是 WebGL2 且未开 `preserveDrawingBuffer`，在页面里 `drawImage` 读回来恒为全透明
 
 ## 部署
 
-推送 `master` 会自动触发 **引擎自测 → 类型检查与构建 → FTP 上传 `dist/`**，也可在 [Actions](https://github.com/huntersxy/webgame/actions) 手动触发。工作流见 [deploy.yml](.github/workflows/deploy.yml)。
+推送 `master` 或手动触发 [deploy.yml](.github/workflows/deploy.yml)：`npm ci → npm run lint → npm run build`。产物在 `dist/`，**仓库不含自动上传步骤**，自行传到任意静态主机即可。
 
-### 推荐的 nginx 配置
+静态主机需为多线程 WASM 配置 `Cross-Origin-Opener-Policy: same-origin` 和 `Cross-Origin-Embedder-Policy: require-corp`。PWA 缓存和构建期预压缩配置在 [vite.config.ts](vite.config.ts)。
 
-```nginx
-server {
-    # 跨源隔离：启用后可让 Rapfi 使用多线程构建（不配置也能玩，自动降级单线程）
-    add_header Cross-Origin-Opener-Policy "same-origin" always;
-    add_header Cross-Origin-Embedder-Policy "require-corp" always;
-
-    gzip on;
-    gzip_vary on;
-    gzip_comp_level 6;
-    gzip_min_length 1024;
-    gzip_types application/wasm application/javascript text/css application/json image/svg+xml;
-
-    # 构建已产出 .br / .gz 副本，直接静态下发，省掉每次请求的运行时压缩。
-    # brotli_static 需要 ngx_brotli 模块；没有就删掉这行，gzip_static 仍可用。
-    gzip_static on;
-    brotli_static on;
-
-    # Service Worker 必须每次校验：长缓存会让访客一直卡在旧版本
-    location = /sw.js {
-        add_header Cache-Control "no-cache" always;
-        add_header Cross-Origin-Opener-Policy "same-origin" always;
-        add_header Cross-Origin-Embedder-Policy "require-corp" always;
-    }
-
-    # 引擎资源与围棋权重：URL 带 ?v=<版本号>，可长期缓存
-    # 注意：location 内出现 add_header 后，server 级的 add_header 不再继承，需重复声明
-    location ~* ^/(rapfi|go|xqnn|xqwlight|egaroucid|ddz)/ {
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        add_header Cross-Origin-Opener-Policy "same-origin" always;
-        add_header Cross-Origin-Embedder-Policy "require-corp" always;
-    }
-
-    # 构建产物文件名带内容哈希，同样可长期缓存
-    location ~* ^/assets/ {
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        add_header Cross-Origin-Opener-Policy "same-origin" always;
-        add_header Cross-Origin-Embedder-Policy "require-corp" always;
-    }
-
-    # 入口 HTML 需要每次校验，避免指向已删除的旧哈希文件
-    location = /index.html {
-        add_header Cache-Control "no-cache" always;
-        add_header Cross-Origin-Opener-Policy "same-origin" always;
-        add_header Cross-Origin-Embedder-Policy "require-corp" always;
-    }
-}
-```
-
-资源版本号纪律：更换 `public/` 下任何引擎资源后，同步递增对应的版本常量，否则长期缓存会让访客继续使用旧文件 —— Rapfi 见 `src/gomoku/rapfi-assets.ts` 的 `RAPFI_ASSET_VERSION`，围棋见 `src/go/model-assets.ts` 的 `GO_ASSET_VERSION`，象棋神经网络见 `src/xqnn/model-assets.ts` 的 `XQNN_ASSET_VERSION`，XQWLight 见 `src/xiangqi/xqwlight.ts` 的 `XQWLIGHT_ASSET_VERSION`。
-
-COEP `require-corp` 要求页面的跨域子资源自带 CORP/CORS 响应头；本项目资源全部自包含，无此问题。若后续引入 CDN 资源，需补 `crossorigin` 属性。
-
-### 离线缓存与版本号
-
-Service Worker 的行为全部由 `vite.config.ts` 里的 `VitePWA` 配置决定，注册逻辑在 `src/pwa.ts`：
-
-- **预缓存** — 应用外壳（HTML / JS / CSS / 图标 / manifest / 恶魔头像），**20 条约 2.2MB**，安装时一次拉完
-- **运行时缓存** — `/rapfi/`、`/go/`、`/xqnn/`、`/xqwlight/`、`/egaroucid/` 与 `.m4a` 走 CacheFirst，首次用到才落盘。因此**换了 `public/` 下的引擎文件后必须递增对应版本常量**（见上一段），否则访客的 SW 会继续命中旧文件的缓存
-- **更新策略** — `registerType: 'prompt'`：新版本就绪时右下角提示，由玩家决定何时刷新，不会在棋局中途把页面刷掉（`src/pwa.ts` 发 `SKIP_WAITING` 消息触发接管，接管后才刷新）
-- **存储持久化** — `navigator.storage.persist()`，避免几十 MB 的引擎缓存被浏览器在磁盘紧张时回收
-
-**注册 URL 带构建版本**：`/sw.js?v=<构建标识>`，标识取 git 短 SHA（本地有未提交改动时加 `-dirty` 后缀），由 `vite.config.ts` 的 `resolveBuildId()` 计算后经 `define` 注入。
-
-为什么光靠 `Cache-Control: no-cache` 不够：现代浏览器做 SW 更新检查时确实会绕过 HTTP 缓存，但如果站点前面挂了 CDN / 反代而它无视 `Cache-Control` 缓存了 `sw.js`，访客会一直拿到旧脚本。把版本写进 URL 是唯一不依赖中间层配合的办法——版本一变缓存键就变。另外还设了 `updateViaCache: 'none'`，连脚本本身都不走 HTTP 缓存。
-
-> 因为要带版本参数，这里没有用 `vite-plugin-pwa` 的 `virtual:pwa-register`（它把地址硬编码成 `/sw.js`），而是自己接 SW 生命周期。
-
-开发环境不注册 SW（`devOptions.enabled: false`），`npm run dev` 的行为与接入前一致。
-
-### 预压缩
-
-`vite-plugin-compression2` 在构建期产出 `.br` 与 `.gz` 副本，nginx 侧用 `brotli_static` / `gzip_static` 直接下发，省掉每次请求的运行时压缩。
-
-压缩分两档，因为 WASM 的性价比拐点明显更低：
-
-| 类别 | 算法 | 实测 |
-| --- | --- | --- |
-| 代码与小文本（HTML / JS / CSS / SVG） | brotli **q=11** + gzip 9 | 510KB 的 JS 块 → br 58KB |
-| WASM（六个文件，共 4.8MB） | brotli **q=9** + gzip 9 | 4.8MB → 1.6MB，**首启省 3.2MB** |
-
-WASM 用 q=9 而非 q=11：q=11 只多省 3~7 个百分点，但要多花十几秒（`egar.wasm` q=11 需 4.1s、q=9 仅 0.27s）。
-
-**刻意不压**的是「本就已压缩」和「压了几乎不省」的：`.data`（Rapfi NNUE 权重 9.7MB，只省 4%）、`.onnx`（象棋权重 8.5MB，只省 7%）、图片 / 音频 / woff2 / sourcemap。
-
-> 注意：`vite-plugin-compression2` 的默认 `include` 只覆盖 `html|xml|css|json|js|mjs|svg|yaml|yml|toml`——**WASM 必须显式加进 `include` 才会被处理**。
+资源版本号纪律（最关键）：更换 `public/` 下任何引擎资源后，同步递增对应版本常量，否则长期缓存与 Service Worker 会让访客继续用旧文件 —— Rapfi `src/games/gomoku/rapfi-assets.ts` · 围棋 `src/games/go/model-assets.ts` · 象棋 NN `src/games/xiangqi/neural/model-assets.ts` · XQWLight `src/games/xiangqi/xqwlight.ts` · 黑白棋 `src/games/othello/egaroucid-assets.ts`。
 
 ## 项目结构
 
-```
+```text
 webgame/
-├── index.html                 平台外壳：首页与各游戏页面
-├── styles.css                 浅色 UI 样式
-├── vite.config.ts / tsconfig.json / package.json / biome.json / .node-version
-├── .github/workflows/deploy.yml   lint + 测试 + 构建 + FTP 自动部署
-├── scripts/
-│   ├── run-tests.mjs          引擎自测入口：esbuild 打包 + 逐个套件运行
-│   ├── othello-smoke.mjs      黑白棋浏览器冒烟（headless Edge + CDP）
-│   ├── copy-tfjs-wasm.mjs     复制 TF.js WASM 后端到 public/go/tfjs/（predev / prebuild 自动执行）
-│   ├── generate-pwa-icons.py  由品牌色 + 🐟 生成 PWA 图标（改品牌后 npm run icons）
-│   └── gen-ddz-art.py         生成斗地主牌面雪碧图与整套牌桌美术 → public/ddz/
-├── public/                    随站点分发的引擎与权重
-│   ├── pwa-192.png 等         PWA 图标（由 generate-pwa-icons.py 生成）
-│   ├── rapfi/                 Rapfi WASM（多线程 / 单线程构建 + NNUE 权重 + worker 胶水）
-│   ├── go/                    围棋：KataGo 最小网络权重、TF.js WASM 后端、NOTICE.md
-│   ├── xqnn/                  象棋神经网络权重 chess_model.onnx
-│   ├── xqwlight/              XQWLight 引擎与 worker 胶水、NOTICE.md
-│   └── ddz/                   斗地主：DouZero 权重、牌面雪碧图、牌桌美术、牌桌 BGM
-├── tests/                     引擎自测（见上方测试分布）
-│   ├── harness.mts            断言与汇总（各测试文件共用）
-│   └── fixtures/              与上游实现对齐用的黄金输出
-└── src/
-    ├── main.ts                Hash 路由 + 共享服务 + 控制器装配
-    ├── pwa.ts                 Service Worker 注册 + 引擎权重存储持久化
-    ├── types.ts               全局类型定义
-    ├── assets/                恶魔主题头像与 BGM
-    ├── ai/                    worker.ts · ai-bridge.ts（主线程与 Worker 的 Promise 桥）
-    │                          backend-tuning.ts（TF.js 后端调优与批大小策略）
-    ├── core/                  zobrist.ts · transposition.ts · time.ts · errors.ts
-    │                          worker-engine.ts（外部引擎 worker 客户端的公共骨架）
-    ├── gomoku/                五子棋：规则 · 搜索 · 评估 · 开局库 · Rapfi 客户端
-    ├── go/                    围棋：rules（规则）· area / life（区域与征子）· features（输入编码）
-    │                          model / tf-model（权重解析与前向）· evaluate（后端降级）· mcts（PUCT）
-    │                          engine（难度与兜底）· heuristic（常识棋）· model-assets（权重与预取）
-    ├── xqnn/                  象棋神经网络：onnx（解析）· model（前向）· encoding（特征与走法表）
-    │                          evaluate · search（与 α-β 融合）· engine · model-assets
-    ├── xiangqi/               象棋：rules · eval · search（内置 α-β）· fen · xqwlight（经典引擎客户端）
-    ├── junqi/                 军棋：rules（棋盘 / 铁路 / 战斗 / 摆阵 / 暗子）· ai · render
-    ├── campaign/              战役模式守关 AI
-    ├── controllers/           各游戏控制器（棋盘状态、AI 调度、面板与日志）
-    │                          tornado-controller.ts（Flash 播放器宿主）
-    └── ui/                    渲染器（五子棋 / 象棋 / 围棋）· 音频 · 主题 · 格式化 · dom（元素取用）
+├── index.html             站点外壳、导航和页面片段入口
+├── src/
+│   ├── app/               首页、Hash 路由、主题和 PWA 注册
+│   ├── games/
+│   │   ├── gomoku/        五子棋、开局库和 Rapfi 引擎
+│   │   ├── go/            围棋、KataGo 推理和树搜索
+│   │   ├── xiangqi/       中国象棋、XQWLight 与 neural/ 神经网络
+│   │   ├── othello/       黑白棋、内置搜索和 Egaroucid 引擎
+│   │   ├── junqi/         军棋、摆阵和 AI
+│   │   ├── ddz/           斗地主、牌理和独立推理 Worker
+│   │   ├── tornado/       龙卷风牧场的 Ruffle 播放器宿主
+│   │   └── campaign/      五子棋战役、守关 AI 和关卡进度
+│   └── shared/
+│       ├── ai/            棋类 Worker、消息类型、主线程客户端和 TF.js 后端调优
+│       ├── core/          棋类公共类型、搜索工具和外部引擎客户端
+│       ├── ui/            通用棋盘样式、音频、计分、日志及 DOM 工具
+│       └── assets/        共用头像与配乐
+├── public/                按原路径分发的模型、WASM、播放器和游戏素材
+└── scripts/
+    ├── build/            TypeScript 构建工具、页面拼接与运行时文件同步
+    ├── smoke/            Edge 无头浏览器冒烟脚本
+    ├── bench/            黑白棋基准
+    ├── assets/           PWA 图标和斗地主美术生成
+    └── tornado/          Flash 存档诊断和补丁工具
 ```
 
 ## 开发约定
 
-- **分层**：规则、AI、渲染、控制器各自独立，可单独测试与替换
-- **引擎无副作用**：搜索不改动传入棋盘；增量状态一致性由随机走子对拍测试覆盖
-- **通信 Promise 化**：`AIBridge` 封装 Worker 请求，按 id 匹配应答
-- **降级链**：每个引擎都有可用的兜底路径，AI 不可用时对局不会中断
+- 改某款游戏时，先到对应的 `src/games/<游戏名>/`。`view.html` 是页面，`controller.ts` 处理操作和对局状态，`render.ts` 用于绘制。规则和 AI 也放在同一目录。
+- 新增游戏时，在 `index.html` 加页面片段和导航入口，在 `src/app/routes.ts` 登记懒加载。Vite 在开发和构建时把片段拼进 HTML，浏览器首次进入游戏时再加载控制器。
+- 样式入口在 `src/app/styles.css`。公共样式放在 `app/` 或 `shared/ui/`，游戏专用样式放在对应游戏目录。
+- 游戏与构建代码分别通过 `tsconfig.json` 和 `tsconfig.tools.json` 做严格类型检查。棋类 `AIBridge` 按请求 ID 匹配 Worker 响应。
 
 ## 技术栈
 
@@ -326,9 +223,9 @@ webgame/
 | [yingwang/chinese_chess](https://github.com/yingwang/chinese_chess) | MIT | 象棋神经网络权重 |
 | [TensorFlow.js](https://github.com/tensorflow/tfjs) | Apache-2.0 | 推理运行时 |
 | [Ruffle](https://github.com/ruffle-rs/ruffle) | MIT / Apache-2.0 | Flash 播放器运行时（`public/ruffle/`，附两份许可原文） |
-| [English pattern playing cards deck](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | 公有领域 | 斗地主牌面矢量图，由 `scripts/gen-ddz-art.py` 切分并光栅化 |
+| [English pattern playing cards deck](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | 公有领域 | 斗地主牌面矢量图，由 `scripts/assets/gen-ddz-art.py` 切分并光栅化 |
 
-其余美术资源（斗地主牌桌、按钮、头像、头衔牌等）均由 `scripts/gen-ddz-art.py` 程序化生成，不含第三方素材。
+其余美术资源（斗地主牌桌、按钮、头像、头衔牌等）均由 `scripts/assets/gen-ddz-art.py` 程序化生成，不含第三方素材。
 
 《龙卷风牧场》的游戏本体是第三方 Flash 小游戏，以原始 SWF 文件随站点分发，仅作演示与存档用途；其著作权归原作者所有。
 

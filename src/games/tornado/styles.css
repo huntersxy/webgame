@@ -1,0 +1,62 @@
+/* ── Tornado page ── */
+.hint-line { font-size: 12px; color: var(--faint); background: #f2f6f5; border: 1px solid var(--line); padding: 6px 12px; border-radius: 99px; }
+
+/* 《龙卷风牧场》舞台：原作是固定 640×480 的 Flash 舞台，
+   这里按容器宽度等比缩放（保持 4:3），不拉伸、不留黑边错位。 */
+.ranch-holder {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(180deg, #eaf4f8, #f7faf8);
+}
+.ranch-stage {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #6c8fbf; /* 与原作标题页底色一致，载入时不闪白 */
+  box-shadow: 0 6px 20px rgba(28, 43, 51, .14);
+}
+.ranch-stage ruffle-player,
+.ranch-stage ruffle-embed,
+.ranch-stage ruffle-object {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+/* Ruffle 未接管前（脚本未就绪/加载中）保持占位，不让布局跳动 */
+.ranch-stage:empty::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .22) 50%, transparent 70%);
+  animation: ranch-shimmer 1.4s linear infinite;
+}
+@keyframes ranch-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.ranch-status {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  min-height: 18px;
+}
+.ranch-status.hidden { display: none; }
+.ranch-failed { background: #fdf2f2; }
+.ranch-note { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.ranch-note b { color: var(--ink); }
+.ranch-note.small { font-size: 11.5px; margin-top: 10px; color: var(--faint); }
+
+/* 全屏 / ESC 按钮条 */
+.ranch-bar { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.ranch-btn { min-width: 130px; }
+
+/* 窄屏与全屏的覆盖规则放在文件末尾 —— 涂鸦主题层在后面还会重设
+   .canvas-holder / .board-wrap 的 padding，同优先级下靠顺序裁决，
+   写在这里的中间位置会被它翻掉（这也正是原先那条 .canvas-holder{padding:6px}
+   形同虚设的原因）。 */
