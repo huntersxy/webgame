@@ -1,4 +1,6 @@
-export function setGlobalStatus(text: string): void {
-  const status = document.getElementById('global-status-text');
-  if (status) status.textContent = text;
+export function gameStatus(id: string) {
+  return (text: string): void => {
+    const status = document.querySelector(`#view-${id} .ai-status`);
+    if (status) status.textContent = text;
+  };
 }

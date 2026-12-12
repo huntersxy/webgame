@@ -1,58 +1,82 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>汐兮雨的小鱼池 — 五子棋 · 中国象棋 · 军棋 · 休闲小游戏</title>
-<meta name="description" content="汐兮雨的小鱼池是一个免注册、无广告、离线可玩的网页游戏平台：五子棋、中国象棋、军棋（陆战棋）、斗地主、龙卷风牧场。AI 全部在浏览器本地计算，打开即玩。">
-<meta name="keywords" content="五子棋,中国象棋,军棋,陆战棋,斗地主,网页游戏,在线棋类游戏,AI对弈,小游戏,休闲游戏,小鱼池">
-<meta name="theme-color" content="#10a88c">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="汐兮雨的小鱼池">
-<meta property="og:title" content="汐兮雨的小鱼池">
-<meta property="og:description" content="免注册 · 无广告 · 离线可玩：五子棋、中国象棋、军棋（自定义摆阵 / 揭棋 / AI 互搏）、龙卷风牧场，AI 全部在浏览器本地计算。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310a88c'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%90%9F%3C/text%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/src/app/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>汐兮雨的小鱼池 — 游戏大厅</title>
+  <meta name="description" content="汐兮雨的小鱼池，免注册、无广告的网页游戏大厅。五子棋、围棋、中国象棋、黑白棋、军棋、斗地主与休闲小游戏，支持本地 AI 对弈和离线游玩。">
+  <meta name="theme-color" content="#416fd5">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="汐兮雨的小鱼池">
+  <meta property="og:title" content="汐兮雨的小鱼池">
+  <meta property="og:description" content="免注册、无广告，在小鱼池玩棋类、纸牌和休闲小游戏。">
+  <link rel="icon" href="/app/icons/pwa-192.png">
+  <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
+  <link rel="preload" href="/src/app/art/kuaile.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/app/styles.css">
 </head>
 <body>
-
-<header class="topbar">
-  <a class="brand" href="#/" data-goto="home">
-    <span class="brand-mark">🐟</span>
-    <span class="brand-name">汐兮雨的小鱼池<i>FISH POND</i></span>
-  </a>
-  <nav class="tabs">
-    <button class="tab active" data-tab="home">首页</button>
-    <button class="tab" data-tab="tornado">龙卷风</button>
-    <button class="tab" data-tab="gomoku">五子棋</button>
-    <button class="tab" data-tab="go">围棋</button>
-    <button class="tab" data-tab="othello">黑白棋</button>
-    <button class="tab" data-tab="xiangqi">中国象棋</button>
-    <button class="tab" data-tab="junqi">军棋</button>
-    <button class="tab" data-tab="ddz">斗地主</button>
-  </nav>
-  <div class="top-status"><span id="global-status-dot"></span><span id="global-status-text">AI 就绪</span></div>
-</header>
-
-<main>
-  <!-- include:src/app/view.html -->
-  <!-- include:src/games/tornado/view.html -->
-  <!-- include:src/games/gomoku/view.html -->
-  <!-- include:src/games/campaign/view.html -->
-  <!-- include:src/games/xiangqi/view.html -->
-  <!-- include:src/games/junqi/view.html -->
-  <!-- include:src/games/othello/view.html -->
-  <!-- include:src/games/go/view.html -->
-  <!-- include:src/games/ddz/view.html -->
-</main>
-
-
-<footer>
-  <p>汐兮雨的小鱼池 — 本地 AI · Web Worker · TypeScript + Vite</p>
-  <p class="foot-dim">池水清澈，棋运昌隆 🐟♞</p>
-</footer>
-
-<script type="module" src="/src/app/main.ts"></script>
+  <header class="topbar">
+    <div class="container masthead">
+      <a class="brand" href="#/" aria-label="汐兮雨的小鱼池首页">
+        <img src="/app/icons/pwa-192.png" width="54" height="54" alt="">
+        <span>汐兮雨的<span>小鱼池</span></span>
+      </a>
+      <nav class="tabs" aria-label="主导航">
+        <a href="#/" data-tab="home"><i data-icon="pad"></i>游戏大厅</a>
+        <a href="#/favorites" data-tab="favorites"><i data-icon="heart"></i>我的收藏</a>
+        <a href="#/recent" data-tab="recent"><i data-icon="clock"></i>最近玩过</a>
+      </nav>
+      <div class="utilities">
+        <form id="search" role="search">
+          <button type="submit" aria-label="搜索游戏"><i data-icon="search"></i></button>
+          <input type="search" id="query" placeholder="搜索游戏" aria-label="搜索游戏" maxlength="48" autocomplete="off">
+        </form>
+        <button id="profile" aria-label="查看我的战绩" title="我的战绩" aria-haspopup="dialog">
+          <img src="/src/app/art/mascot.webp" alt="" width="64" height="64">
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="container" id="main">
+    <section id="view-home" class="view" aria-labelledby="library-title">
+      <div class="hero" id="welcome">
+        <img src="/src/app/art/welcome.webp" class="hero-art" alt="" fetchpriority="high">
+        <div class="hero-copy">
+          <h1>欢迎来到<span>小鱼池</span>！</h1>
+          <p>免注册 <b>·</b> 无广告 <b>·</b> 离线可玩</p>
+          <button class="btn primary shine" id="random"><i data-icon="dice"></i>随机开一局</button>
+        </div>
+        <div class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="library-bar">
+        <h2 id="library-title"></h2>
+        <div id="filters" role="group" aria-label="游戏分类"></div>
+      </div>
+      <div class="game-grid" id="games"></div>
+      <div id="empty" hidden>
+        <img src="/app/icons/pwa-192.png" alt="" width="80" height="80">
+        <p id="empty-message" role="status"></p>
+        <a class="btn plain" href="#/">查看所有游戏</a>
+      </div>
+    </section>
+    <div id="loading" role="status" hidden>
+      <img src="/app/icons/pwa-192.png" alt="" width="76" height="76">
+      <p id="load-message"></p>
+      <button class="btn primary" id="retry" hidden>重新加载</button>
+    </div>
+  </main>
+  <footer><span>汐兮雨的小鱼池</span><i data-icon="waves"></i><span>FISH POND</span></footer>
+  <dialog id="records" aria-labelledby="record-title">
+    <form method="dialog"><button aria-label="关闭"><i data-icon="close"></i></button></form>
+    <img src="/src/app/art/mascot.webp" width="100" height="100" alt="">
+    <h2 id="record-title">我的战绩</h2>
+    <dl>
+      <div><dt>累计对局</dt><dd id="stat-games">0</dd></div>
+      <div><dt>累计胜场</dt><dd id="stat-wins">0</dd></div>
+    </dl>
+    <p>战绩、收藏和最近玩过的游戏保存在此浏览器中。</p>
+  </dialog>
+  <script type="module" src="/src/app/main.ts"></script>
 </body>
 </html>

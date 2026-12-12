@@ -3,7 +3,7 @@
  *  Coordinates board state, AI bridge, rendering, and UI panel.
  * ──────────────────────────────────────────────────────────── */
 
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { GomokuBoard, GomokuPlayer, GomokuMove } from './types';
 import type { Difficulty, GameMode, Pt } from '../../shared/core/types';
 import { createBoard, cloneBoard, checkWin, isBoardFull, other, inBounds } from './rules';
@@ -27,6 +27,8 @@ function dropLegacyDemonMemory(): void {
     localStorage.removeItem('gomoku.demonLosses.v1');
   } catch { /* 无痕模式等场景下 localStorage 不可用，忽略 */ }
 }
+
+const setGlobalStatus = gameStatus('gomoku');
 
 export class GomokuController {
   private canvas: HTMLCanvasElement;

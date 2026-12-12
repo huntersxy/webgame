@@ -31,7 +31,7 @@ const sessions: Partial<Record<'landlord' | 'landlord_up' | 'landlord_down', ort
 function configureEnv(): void {
   // 固定路径：由 copy-ort-wasm.mts 同步到 public/runtimes/onnx/，dev 与构建两态一致。
   ort.env.wasm.wasmPaths = {
-    mjs: publicAssetUrl('runtimes/onnx/ort-wasm-simd-threaded.js'),
+    mjs: new URL(publicAssetUrl('runtimes/onnx/ort-wasm-simd-threaded.js'), self.location.origin).href,
     wasm: publicAssetUrl('runtimes/onnx/ort-wasm-simd-threaded.wasm'),
   };
   // 单线程：网络极小（每层几百神经元），单线程已 <10ms，且不依赖 SAB

@@ -103,8 +103,6 @@ export class GoRenderer {
   private dpr = 1;
   /** 几何/贴图缓存是否已就绪 */
   private ready = false;
-  /** 窗口尺寸变化后允许尝试一次放大到基准尺寸；没有它就不会逐帧反复试探 */
-  private growPending = false;
 
   // ── 几何缓存：setSize()/尺寸变化时重算，draw() 只读 ──
   private pad = 0;       // 棋盘边距：网格居中，左/下这段留白里放坐标标签
@@ -126,8 +124,6 @@ export class GoRenderer {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.sync();
-    // 窗口尺寸变化后允许重新尝试放大到基准尺寸；真正的重绘仍由控制器调用 draw() 触发
-    window.addEventListener('resize', () => { this.growPending = true; });
   }
 
   /** 棋盘每边的交点数（9/13/19）。会按画布 CSS 尺寸重新计算几何。 */
@@ -139,37 +135,15 @@ export class GoRenderer {
     this.sync();
   }
 
-  /* ── 画布尺寸 / DPR ────────────────────────────────────────
-   * 公共棋盘样式里只有 `canvas { max-width:100%; height:auto }`，画布不设 CSS 尺寸时
-   * width/height 属性本身就是元素的固有 CSS 尺寸——于是「放大后备缓冲」会顺带把元素撑大
-   * （宽容器里会滚雪球）。所以这里用内联样式把 CSS 宽度钉在目标逻辑尺寸上，高度交给
-   * height:auto 按 1:1 的固有比例保持正方形；窄屏时 max-width:100% 仍可整体缩小。
-   * 元素实际盒子被压小时（宽 < 逻辑尺寸），就跟随盒子的真实宽度，保证 1 逻辑像素 = 1 CSS 像素。 */
   private sync(): void {
-    const rect = this.canvas.getBoundingClientRect();
-    const box = rect.width > 0 ? Math.min(rect.width, rect.height || rect.width) : 0;
+    const width = this.canvas.getBoundingClientRect().width;
+    const css = width > 0 ? Math.round(clamp(width, MIN_CSS, BASE_CSS)) : this.cssSize;
     const dpr = Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
-
-    let css = this.cssSize;
-    // 盒子过小视为布局未稳定：既不测量也不钉宽度，直接沿用当前逻辑尺寸
-    const measurable = box >= MIN_CSS;
-    if (!this.ready) {
-      css = measurable ? box : BASE_CSS; // 首次布局：以实测盒子为基准（可能已被窄屏压缩）
-      this.growPending = false;
-    } else if (measurable && box + 0.5 < this.cssSize) {
-      css = box;                // 被 max-width 压小：逻辑尺寸必须跟随，否则画面会被整体拉伸
-      this.growPending = false; // 本轮不再尝试放大，否则会一帧放大一帧缩小地抖动
-    } else if (this.growPending) {
-      css = BASE_CSS;           // 只在窗口尺寸变化后才尝试长回基准尺寸，撞限就下一帧跟随收缩
-      this.growPending = false;
-    }
-    css = Math.round(clamp(css, MIN_CSS, BASE_CSS));
 
     if (this.ready && css === this.cssSize && dpr === this.dpr) return; // 无变化：复用几何与贴图
 
     this.cssSize = css;
     this.dpr = dpr;
-    this.canvas.style.width = `${css}px`;
     const px = Math.max(1, Math.round(css * dpr));
     if (this.canvas.width !== px || this.canvas.height !== px) {
       this.canvas.width = px;  // 改属性会清空画布与上下文状态，draw() 里每次都重设变换

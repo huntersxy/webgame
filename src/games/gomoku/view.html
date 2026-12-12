@@ -1,16 +1,6 @@
-  <section id="view-gomoku" class="view">
-    <div class="page-head">
-      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>五子棋</b></nav>
-      <div class="page-actions">
-        <button class="btn plain" data-goto="campaign">⚔ 战役模式</button>
-      </div>
-    </div>
-    <div class="layout">
-      <div class="board-wrap">
-        <div class="board-head">
-          <h2>五子棋 <small>GOMOKU · 15×15</small></h2>
-          <div id="gomoku-turn" class="turn-pill">轮到 黑方 落子</div>
-        </div>
+<template data-part="actions"><a href="#/campaign">战役模式</a></template>
+<template data-part="status"><div id="gomoku-turn" class="turn-pill">轮到黑方落子</div></template>
+<template data-part="stage">
           <!-- 引擎加载进度：放在棋盘外面（棋盘上方），不遮挡落子区域 -->
           <div id="gomoku-engine-load" class="engine-load hidden">
             <div class="el-head">
@@ -27,8 +17,9 @@
           <div id="gomoku-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳点 · 约 3 秒</div>
         </div>
         <div id="gomoku-result" class="result-banner hidden"></div>
-      </div>
-      <aside class="panel">
+</template>
+<template data-part="foot"><span class="ai-status">AI 就绪</span></template>
+<template data-part="controls">
         <div class="panel-block">
           <h3>对局设置</h3>
           <label class="row"><span>模式</span>
@@ -68,6 +59,8 @@
             <button id="g-stop" class="btn plain">⏹ 停止互搏</button>
           </div>
         </div>
+</template>
+<template data-part="details">
         <div class="panel-block info-box">
           <div class="info-line"><span>步数</span><b id="g-steps">0</b></div>
           <div class="info-line"><span>状态</span><b id="g-status">对弈中</b></div>
@@ -80,7 +73,9 @@
           <div class="think-progress hidden" id="g-think-progress"><i></i></div>
           <div class="thinklog" id="g-think-log"><div class="empty">人机对战时自动输出深度 / 节点 / 评估 / 候选</div></div>
         </div>
-          <details class="rules"><summary>规则说明</summary><p>黑白轮流落子，横、竖、斜任一方向先连成五子者胜。支持悔棋与提示；四档难度对应引擎棋力与思考时间，恶魔级满火力搜索。</p></details>
-      </aside>
-    </div>
-  </section>
+</template>
+<template data-part="rules">
+  <h3>五子连珠</h3>
+  <p>黑白轮流落子，横、竖、斜任一方向先连成五子者胜。</p>
+  <p>「求一着」给出一次提示。「请神上身」会在每步棋后重新推荐落点。想挑战不同风格的对手，可以试试战役模式。</p>
+</template>

@@ -10,7 +10,7 @@
  * ─────────────────────────────────────────────────────────────── */
 
 import { publicAssetUrl } from '../../shared/assets/url';
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { AudioEngine } from '../../shared/ui/audio';
 import { appendLog } from '../../shared/ui/format';
 import { Stats } from '../../shared/ui/stats';
@@ -86,6 +86,8 @@ const TYPE_NAME: Record<number, string> = {
   13: '四带二',
   14: '四带两对',
 };
+
+const setGlobalStatus = gameStatus('ddz');
 
 export class DoudizhuController {
   private game = new DdzGame();
@@ -442,6 +444,7 @@ export class DoudizhuController {
     this.dealAnim = false;
     const order = hand.map((_, i) => i).sort((a, b) => hand[b].code - hand[a].code || hand[b].suit - hand[a].suit);
     wrap.innerHTML = '';
+    wrap.style.setProperty('--intervals', String(Math.max(1, hand.length - 1)));
     order.forEach((i, pos) => {
       const c = hand[i];
       const btn = document.createElement('button');
@@ -452,11 +455,9 @@ export class DoudizhuController {
         btn.classList.add('dealt');
         btn.style.animationDelay = `${Math.min(pos * 22, 460)}ms`;
       }
-      const img = document.createElement('img');
-      img.alt = RANK_LABEL[c.code] ?? '';
-      img.draggable = false;
-      this.applyCardBg(img, c);
-      btn.appendChild(img);
+      btn.setAttribute('aria-label', RANK_LABEL[c.code] ?? '手牌');
+      btn.setAttribute('aria-pressed', String(this.selected.has(i)));
+      this.applyCardBg(btn, c);
       wrap.appendChild(btn);
     });
   }
@@ -558,16 +559,11 @@ export class DoudizhuController {
       } else {
         roleEl.classList.add('hidden');
       }
-      // 地主帽 + 金头像框
       const head = mustEl(`ddz-seat-${seat}`).querySelector<HTMLElement>('.ddz-seat-head');
       head?.querySelector('.ddz-crown')?.classList.toggle('hidden', !isLl);
-      const ring = head?.querySelector<HTMLImageElement>('.ddz-avatar-ring');
-      if (ring && !ring.src.includes(isLl ? 'ring-gold' : 'ring-wood')) {
-        ring.src = publicAssetUrl(`games/ddz/ui/ring-${isLl ? 'gold' : 'wood'}.png`);
-      }
       // 轮到谁，谁的名牌发光
       const isTurn = (this.game.phase === 'bid' && this.game.bidTurn === seat) || (this.game.phase === 'play' && this.game.turn === seat);
-      head?.classList.toggle('thinking', isTurn);
+      head?.classList.toggle('is-turn', isTurn);
     }
   }
 

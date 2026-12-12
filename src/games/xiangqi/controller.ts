@@ -2,7 +2,7 @@
  *  controller.ts — Xiangqi game controller
  * ──────────────────────────────────────────────────────────── */
 
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { XqBoard, XqSide, XqMove, XqEngineKind, XqPiece } from './types';
 import type { Difficulty, GameMode, Pt } from '../../shared/core/types';
 import { createInitialBoard, legalMoves, inCheck, colorOf, typeOf, PIECE_NAME } from './rules';
@@ -45,6 +45,8 @@ function moveStr(m: XqMove | null): string {
   const cap = m.cap ? `吃${PIECE_NAME[typeOf(m.cap) ?? 'p']?.[0] ?? '?'}` : '→';
   return `${pn}(${m.fx},${m.fy})${cap}(${m.tx},${m.ty})`;
 }
+
+const setGlobalStatus = gameStatus('xiangqi');
 
 export class XiangqiController {
   private canvas: HTMLCanvasElement;

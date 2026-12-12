@@ -1,13 +1,5 @@
-  <section id="view-xiangqi" class="view">
-    <div class="page-head">
-      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>中国象棋</b></nav>
-    </div>
-    <div class="layout">
-      <div class="board-wrap">
-        <div class="board-head">
-          <h2>中国象棋 <small>XIANGQI · 楚河汉界</small></h2>
-          <div id="xiangqi-turn" class="turn-pill red">轮到 红方 走棋</div>
-        </div>
+<template data-part="status"><div id="xiangqi-turn" class="turn-pill red">轮到红方走棋</div></template>
+<template data-part="stage">
         <!-- 引擎加载进度：放在棋盘外面（棋盘上方），不遮挡落子区域 -->
         <div id="xiangqi-engine-load" class="engine-load hidden">
           <div class="el-head">
@@ -24,8 +16,9 @@
           <div id="xiangqi-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳走法 · 约 3 秒</div>
         </div>
         <div id="xiangqi-result" class="result-banner hidden"></div>
-      </div>
-      <aside class="panel">
+</template>
+<template data-part="foot"><span class="ai-status">AI 就绪</span></template>
+<template data-part="controls">
         <div class="panel-block">
           <h3>对局设置</h3>
           <label class="row"><span>模式</span>
@@ -68,6 +61,8 @@
             <button id="x-stop" class="btn plain">⏹ 停止互搏</button>
           </div>
         </div>
+</template>
+<template data-part="details">
         <div class="panel-block info-box">
           <div class="info-line"><span>回合</span><b id="x-steps">1</b></div>
           <div class="info-line"><span>状态</span><b id="x-status">红方行棋</b></div>
@@ -80,7 +75,8 @@
           <div class="think-progress hidden" id="x-think-progress"><i></i></div>
           <div class="thinklog" id="x-think-log"><div class="empty">对局时自动输出深度 / 节点 / 评估 / 主变</div></div>
         </div>
-        <details class="rules"><summary>走法速查</summary><p>马走日（蹩腿不行）、象走田（不过河）、士走斜（不出宫）、将不出宫、炮隔子打、兵过河可平移。困毙、绝杀皆判负。</p></details>
-      </aside>
-    </div>
-  </section>
+</template>
+<template data-part="rules">
+  <h3>走法速查</h3>
+  <p>马走日（蹩腿不行）、象走田（不过河）、士走斜（不出宫）、将不出宫、炮隔子打、兵过河可平移。困毙、绝杀皆判负。</p>
+</template>

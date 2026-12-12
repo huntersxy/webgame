@@ -18,7 +18,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check .",
-    "icons": "python scripts/assets/generate-pwa-icons.py",
+    "icons": "node --experimental-strip-types scripts/assets/generate-pwa-icons.mts",
     "test:othello:smoke": "node --experimental-strip-types scripts/smoke/othello-smoke.mts",
     "test:tornado:smoke": "node --experimental-strip-types scripts/smoke/tornado-smoke.mts",
     "test:site": "node --experimental-strip-types scripts/smoke/site-regression.mts",

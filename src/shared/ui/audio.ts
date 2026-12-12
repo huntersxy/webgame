@@ -14,6 +14,23 @@ export class AudioEngine {
   private _enabled = true;
   private _bgm: HTMLAudioElement | null = null;
   private _ddzBgm: HTMLAudioElement | null = null;
+  private active = true;
+  private resume: HTMLAudioElement[] = [];
+
+  setActive(active: boolean): void {
+    if (active === this.active) return;
+    this.active = active;
+    if (active) {
+      for (const track of this.resume) track.play().catch(() => {});
+      this.resume = [];
+    } else {
+      for (const track of [this._bgm, this._ddzBgm]) {
+        if (!track || track.paused) continue;
+        this.resume.push(track);
+        track.pause();
+      }
+    }
+  }
 
   get enabled(): boolean {
     return this._enabled;
@@ -23,7 +40,7 @@ export class AudioEngine {
   }
 
   private ensure(): AudioContext | null {
-    if (!this._enabled) return null;
+    if (!this._enabled || !this.active) return null;
     try {
       this.ctx = this.ctx || new (window.AudioContext || (window as any).webkitAudioContext)();
       return this.ctx;
@@ -53,7 +70,7 @@ export class AudioEngine {
 
   /** Start demon-mode BGM (idempotent, resumes if paused). */
   startBGM(): void {
-    if (!this._enabled) return;
+    if (!this._enabled || !this.active) return;
     try {
       if (!this._bgm) {
         this._bgm = new Audio(demonBgmUrl);

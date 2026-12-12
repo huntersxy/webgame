@@ -25,9 +25,9 @@
 | ♞ 中国象棋 | `#/xiangqi` | 完整规则（蹩马腿、塞象眼、飞将、困毙判负）；神经网络与经典引擎二选一，四档难度，棋盘可翻转 |
 | ⚫⚪ 黑白棋 | `#/othello` | 8×8 翻转棋（奥赛罗）；位置权重 + 行动力评估、迭代加深 α-β、终局精确求解，四档难度，支持停手自动处理 |
 | ⚔️ 军棋 · 陆战棋 | `#/junqi` | 明棋（自定义摆阵）/ 揭棋（暗棋）两种玩法，人机四档难度，AI 互搏观战 |
-| 🃏 斗地主 | `#/ddz` | 标准三人玩法（叫分定地主、完整牌型、炸弹/王炸/春天翻倍）；DouZero WP 神经网络在 Web Worker 内推理；写实牌桌皮肤 + 经典配乐 |
+| 🃏 斗地主 | `#/ddz` | 标准三人玩法（叫分定地主、完整牌型、炸弹/王炸/春天翻倍）；DouZero WP 神经网络在 Web Worker 内推理；海洋牌桌与经典配乐 |
 | 🌪️ 龙卷风牧场 | `#/tornado` | 经典 Flash 小游戏原版：操控龙卷风在农场上卷走东西壮大自己，12 天期限；内置 Flash 播放器，无需安装插件 |
-| 🏰 战役 | `#/campaign` | 五子棋风格化守关 AI，破防获胜解锁下一关 |
+| 🏰 战役 | `#/campaign` | 五子棋守关 AI，当前开放「严防死守」一关 |
 
 ## 特性
 
@@ -37,7 +37,7 @@
 - **Canvas 2D 渲染** — 木纹棋盘、落子动画、思考过程可视化（深度 / 节点 / 评估 / 主变 / 访问量）
 - **Flash 原版游戏免插件运行** — 《龙卷风牧场》以原始 SWF 文件随站点分发，由 [Ruffle](https://ruffle.rs)（Rust 编写、编译为 WebAssembly 的 Flash 播放器）在浏览器内解释执行。播放器内核按需加载并由 Service Worker 缓存，不依赖任何第三方站点
 - **程序化音效** — Web Audio 实时合成；音频文件只用于两处配乐（恶魔主题、斗地主牌桌），均按需缓存
-- **程序化美术** — 斗地主的牌面、桌布、木框、头像、按钮全部由 `scripts/assets/gen-ddz-art.py` 生成，仓库不存第三方 UI 素材
+- **蜡笔海洋大厅** — 搜索、分类和随机开局。收藏 `#/favorites`、最近玩过 `#/recent` 和头像里的战绩均保存在当前浏览器中。
 - **触控与鼠标统一** — Pointer 事件一套代码，手机可直接开局
 - **模型随站点分发** — 推理权重均为静态资源，无外部服务调用
 - **预压缩分发** — 构建同时产出 brotli 与 gzip 副本，nginx 直接静态下发；WASM 也在压缩范围内（首启少下约 3.2MB）
@@ -57,7 +57,7 @@ npm run preview    # 预览生产构建
 npm run lint       # Biome 静态检查
 npm run check      # Biome 检查 + 格式检查
 npm run format     # Biome 自动格式化
-npm run icons      # 重新生成 PWA 图标（改品牌色后用）
+npm run icons      # 从 scripts/assets/whale.png 生成 PWA 图标，需要 ffmpeg
 npm run typecheck  # 检查浏览器代码与 TypeScript 构建脚本
 ```
 
@@ -140,7 +140,7 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 - **兜底**：模型加载完成前由内置牌理启发式应战（跟最小、不拆炸弹、对手将走完才交炸弹）；叫分走手牌强度评分表（大王 4 + 小王 3 + 火箭 4 + 炸弹 8 + 2×3 + A×1，≥18 叫 3 分）
 - **计分**：底分（叫分值）× 倍数（每次炸弹翻倍，春天/反春再 ×2），地主 ±2 份、农民各 ±1 份
 
-牌桌美术全部由 `scripts/assets/gen-ddz-art.py` 生成，输出到 `public/games/ddz/`：
+牌面与原有配件由 `scripts/assets/gen-ddz-art.py` 生成，输出到 `public/games/ddz/`。当前牌桌布局、样式与海洋头像见 `src/games/ddz/`。
 
 - **牌面**：Wikimedia Commons 的公有领域牌面矢量图「English pattern playing cards deck」按 13×4 网格拆成 52 张，与程序化绘制的两张王一起拼成雪碧图 `cards.png`（8 列网格，每格 128×192）
 - **UI 元件**：桌布（`felt.jpg`）、木质外框（`frame.png`）、牌背、头像、头像框、地主帽、按钮底、徽章、筹码，由 Pillow 程序化绘制
@@ -170,7 +170,7 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 ```text
 webgame/
-├── index.html             站点外壳、导航和页面片段入口
+├── index.html             站点外壳、导航和游戏大厅
 ├── src/
 │   ├── app/               首页、Hash 路由、主题和 PWA 注册
 │   ├── games/
@@ -198,7 +198,7 @@ webgame/
 │   │   └── tornado-ranch/ 保留原有 SWF 路径，兼容玩家存档
 │   └── runtimes/          TensorFlow.js、ONNX Runtime 与 Ruffle
 └── scripts/
-    ├── build/            TypeScript 构建工具、页面拼接与运行时文件同步
+    ├── build/            TypeScript 构建工具与运行时文件同步
     ├── lib/              Edge 调试连接与本地静态预览
     ├── smoke/            TypeScript 浏览器冒烟与截图检查
     ├── bench/            黑白棋基准（npm run bench）
@@ -208,10 +208,17 @@ webgame/
 
 `public/` 下的路径会原样进入 `dist/`。游戏和运行时资源按需进入缓存，图标随 PWA 外壳预缓存。龙卷风的截图和存档诊断报告写入系统临时目录，命令行会打印完整路径。
 
+## 接入游戏
+
+1. 在 `src/app/catalog.ts` 登记游戏名、分类、简介、封面和 `load: () => import('../games/<id>/page')`。键名就是 `#/<id>` 的路径。大厅、搜索、收藏和切换菜单共用这份清单。
+2. 在 `src/games/<id>/page.ts` 默认导出符合 `GameModule` 的对象。用 `import view from './view.html?raw'` 引入模板，按需导入该游戏的 CSS。参考 `gomoku/page.ts` 的棋盘或 `tornado/page.ts` 的独立播放器。
+3. `view.html` 用 `<template data-part="stage">` 放游戏主体，`controls` 放操作。`status`、`actions`、`foot`、`details`、`rules` 可分别补充回合提示、顶部链接、舞台下方提示、详情和规则。未提供的面板不会生成。专属 CSS 可以用 `#view-<id>` 限定作用范围，用 `--game-width` 定制宽度。
+4. `mount({ root, ai, audio })` 只在首次进入时调用，返回 `enter()` 和可选的 `leave()`。切换游戏时保留已挂载的 DOM 和控制器，刷新页面后仅保留游戏主动保存的数据。棋类可复用 `boardPage` 的重绘和预热。模板内的元素 ID 要在所有游戏中唯一。
+
 ## 开发约定
 
 - 改某款游戏时，先到对应的 `src/games/<游戏名>/`。`view.html` 是页面，`controller.ts` 处理操作和对局状态，`render.ts` 用于绘制。规则和 AI 也放在同一目录。
-- 新增游戏时，在 `index.html` 加页面片段和导航入口，在 `src/app/routes.ts` 登记懒加载。Vite 在开发和构建时把片段拼进 HTML，浏览器首次进入游戏时再加载控制器。
+- `src/app/game.ts` 提供对局外壳。`src/app/router.ts` 按路由加载游戏模块，忽略切换页面后才完成的旧请求。
 - 样式入口在 `src/app/styles.css`。公共样式放在 `app/` 或 `shared/ui/`，游戏专用样式放在对应游戏目录。
 - 游戏与构建代码分别通过 `tsconfig.json` 和 `tsconfig.tools.json` 做严格类型检查。棋类 `AIBridge` 按请求 ID 匹配 Worker 响应。
 
@@ -237,7 +244,7 @@ webgame/
 | [Ruffle](https://github.com/ruffle-rs/ruffle) | MIT / Apache-2.0 | Flash 播放器运行时（`public/runtimes/ruffle/`，附两份许可原文） |
 | [English pattern playing cards deck](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | 公有领域 | 斗地主牌面矢量图，由 `scripts/assets/gen-ddz-art.py` 切分并光栅化 |
 
-其余美术资源（斗地主牌桌、按钮、头像、头衔牌等）均由 `scripts/assets/gen-ddz-art.py` 程序化生成，不含第三方素材。
+大厅插图、游戏封面和小鲸鱼图标采用参考图的蜡笔彩绘风格。标题使用 [站酷快乐体](https://github.com/googlefonts/zcool-kuaile) 的本地子集，许可见 `public/app/OFL.txt`。新增标题缺字时会回退到系统字体。
 
 《龙卷风牧场》的游戏本体是第三方 Flash 小游戏，以原始 SWF 文件随站点分发，仅作演示与存档用途；其著作权归原作者所有。
 

@@ -5,7 +5,6 @@ import { constants as zlibConstants } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import { compression } from 'vite-plugin-compression2';
 import { VitePWA } from 'vite-plugin-pwa';
-import { htmlViews } from './scripts/build/html-views.ts';
 
 // Rapfi 多线程 WASM 引擎依赖 SharedArrayBuffer，浏览器要求页面处于
 // cross-origin isolated 状态（服务器必须返回这两个响应头）。
@@ -121,7 +120,6 @@ export default defineConfig({
     format: 'es',
   },
   plugins: [
-    htmlViews(),
     // ── 预压缩（两档，因为 wasm 的性价比拐点明显更低）────────────────────
     // 产物同时带 .br 与 .gz：nginx 用 brotli_static / gzip_static 直接下发，
     // 省掉每次请求的运行时压缩；没有 brotli 模块的环境还能退回 gzip。
@@ -173,14 +171,14 @@ export default defineConfig({
         display: 'standalone',
         display_override: ['standalone', 'minimal-ui', 'browser'],
         orientation: 'any',
-        background_color: '#f2f6f5',
-        theme_color: '#10a88c',
+        background_color: '#edf6ff',
+        theme_color: '#416fd5',
         categories: ['games', 'entertainment'],
         icons: pwaIcons,
       },
       workbox: {
         // 预缓存应用外壳：HTML / JS / CSS / SVG / 图片。
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         globIgnores: [
           '**/*.map',
           'sw.js',

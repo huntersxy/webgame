@@ -13,9 +13,9 @@ export const DEMON_NAME = '褚赢';
  * Populate any demon avatars with the project image.
  * Safe to call multiple times.
  */
-export function setupDemonAssets(): void {
-  for (const id of ['g-demon-avatar', 'x-demon-avatar', 'go-demon-avatar', 'o-demon-avatar']) {
-    mustEl<HTMLImageElement>(id).src = demonAvatarUrl;
+export function setupDemonAssets(root: HTMLElement): void {
+  for (const avatar of root.querySelectorAll<HTMLImageElement>('.demon-avatar')) {
+    avatar.src = demonAvatarUrl;
   }
 }
 

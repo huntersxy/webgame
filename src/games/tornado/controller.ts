@@ -22,6 +22,8 @@ import { mustEl } from '../../shared/ui/dom';
 /** Ruffle 运行时的对外形态（只声明本模块用到的部分） */
 interface RuffleApi {
   load(url: string, options?: { base?: string }): Promise<void>;
+  resume(): void;
+  suspend(): void;
   exitFullscreen?(): Promise<void>;
 }
 
@@ -171,6 +173,7 @@ export class TornadoController {
   private readonly status: HTMLElement;
   private player: RufflePlayerElement | null = null;
   private booted = false;
+  private active = false;
   private busy = false;
   /** 存档落盘定时器；null = 未启动 */
   private flushTimer: number | null = null;
@@ -203,9 +206,18 @@ export class TornadoController {
 
   /** 视图首次激活时调用：注入运行时并载入游戏 */
   start(): void {
-    if (this.booted) return;
+    this.active = true;
+    if (this.booted) {
+      if (this.host.classList.contains('ranch-ready')) this.player?.ruffle().resume();
+      return;
+    }
     this.booted = true;
     void this.boot();
+  }
+
+  pause(): void {
+    this.active = false;
+    if (this.host.classList.contains('ranch-ready')) this.player?.ruffle().suspend();
   }
 
   /** 「重新开始」：重新载入 SWF，等价于把游戏退回标题页 */
@@ -215,6 +227,7 @@ export class TornadoController {
     try {
       this.setStatus('正在重新开始…');
       await this.player.ruffle().load(GAME_SWF);
+      if (!this.active) this.pause();
       this.setStatus('');
     } catch (err) {
       this.fail(err);
@@ -361,6 +374,7 @@ export class TornadoController {
 
       await player.ruffle().load(GAME_SWF);
       this.host.classList.add('ranch-ready');
+      if (!this.active) this.pause();
       this.setStatus('');
       this.startSaveFlusher();
     } catch (err) {

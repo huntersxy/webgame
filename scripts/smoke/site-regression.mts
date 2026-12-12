@@ -48,7 +48,7 @@ try {
   await sleep(2500);
 
   // ── 九款游戏路由逐个进一遍，确认视图激活且画布有内容 ──
-  console.log('== 九款游戏路由 ==');
+  console.log('== 大厅和游戏路由 ==');
   const routes = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'campaign'];
   // 首访时 PWA 自动接管会触发 1-2 次整页 reload（pwa.ts activateWaiting →
   // controllerchange → location.reload，reloadGuard 限 30s 内 ≤2 次），重载后
@@ -135,6 +135,27 @@ try {
       ok,
       JSON.stringify(st ?? { timedOut: true }),
     );
+    if (r === 'home') {
+      check(
+        '大厅显示八张封面且尚未挂载游戏',
+        await ev<boolean>(`(() => {
+        const covers = Array.from(document.querySelectorAll('#games img'));
+        return covers.length === 8 && covers.every(image => image.naturalWidth > 0) && !document.querySelector('.game-page');
+      })()`),
+      );
+    } else if (ok) {
+      check(
+        `${r} 使用统一布局和可切换面板`,
+        await ev<boolean>(`(() => {
+        const root = document.querySelector('.game-page.active');
+        if (!root?.querySelector('.board-wrap') || document.querySelectorAll('.view.active').length !== 1) return false;
+        root.querySelector('[data-panel=rules]')?.click();
+        const visible = !root.querySelector('#${r}-rules')?.hidden && root.querySelector('#${r}-controls')?.hidden;
+        root.querySelector('[data-panel=controls]')?.click();
+        return visible && !root.querySelector('#${r}-controls').hidden;
+      })()`),
+      );
+    }
   }
 
   // ── PWA 离线能力：Service Worker 已注册且预缓存就绪 ──

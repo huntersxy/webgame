@@ -1,16 +1,5 @@
-  <section id="view-go" class="view">
-    <div class="page-head">
-      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>围棋</b></nav>
-      <div class="page-actions">
-        <button class="btn plain" data-goto="home">← 返回游戏库</button>
-      </div>
-    </div>
-    <div class="layout">
-      <div class="board-wrap">
-        <div class="board-head">
-          <h2>围棋 <small>GO · 神经网络 AI</small></h2>
-          <div id="go-turn" class="turn-pill">轮到你（黑）</div>
-        </div>
+<template data-part="status"><div id="go-turn" class="turn-pill">轮到你（黑）</div></template>
+<template data-part="stage">
         <!-- 网络权重进度：放在棋盘外，不遮挡落子区域 -->
         <div id="go-engine-load" class="engine-load hidden">
           <div class="el-head">
@@ -27,8 +16,9 @@
           <div id="go-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳点</div>
         </div>
         <div id="go-result" class="result-banner hidden"></div>
-      </div>
-      <aside class="panel">
+</template>
+<template data-part="foot"><span class="ai-status">AI 就绪</span></template>
+<template data-part="controls">
         <div class="panel-block">
           <h3>对局设置</h3>
           <label class="row"><span>棋盘</span>
@@ -80,6 +70,8 @@
             <button id="go-sound" class="btn plain on">🔊 音效开</button>
           </div>
         </div>
+</template>
+<template data-part="details">
         <div class="panel-block info-box">
           <div class="info-line"><span>手数</span><b id="go-steps">0</b></div>
           <div class="info-line"><span>提子</span><b>黑 <span id="go-capture-black">0</span> / 白 <span id="go-capture-white">0</span></b></div>
@@ -93,12 +85,11 @@
           <div class="think-progress hidden" id="go-think-progress"><i></i></div>
           <div class="thinklog" id="go-think-log"><div class="empty">人机对战时自动输出访问量 / 胜率 / 目差 / 候选点</div></div>
         </div>
-        <details class="rules"><summary>规则与玩法说明</summary>
+</template>
+<template data-part="rules">
+          <h3>围棋规则</h3>
           <p>黑白轮流落子，被对方完全包围的棋块（无气）即被提掉。禁止自填无气之点（禁止自杀），禁止全局同形再现（位置超级劫）。</p>
           <p><b>终局</b>：双方连续虚手即终局，按<b>中国规则数子</b>——盘上活子 + 围住的空点，白方另加贴目（9/13 路 7 目，19 路 7.5 目）。AI 会顺带用神经网络判断死子并按死子扣除，若不认可可点「继续下棋」接着下。</p>
           <p><b>请神上身</b>：开启后棋盘上常驻标出<b>当前局面最佳点</b>（紫色「神」标记，满配搜索），每落一手自动重算；再点一次「送神离开」即关闭。<b>求一着</b>是单次提示（绿色「推荐」圈），<b>形势判断</b>铺出双方归属并可再点一次关闭。</p>
           <p><b>AI 说明</b>：本地运行 KataGo 官方最小神经网络（g170-b6c96，约 3.8MB，约 103 万参数），由 TensorFlow.js 在浏览器内前向（优先 WebGPU，其次 WebGL，再退 WASM/CPU），配合 PUCT 树搜索。四档难度 = 访问量与思考时间预算；「求一着」与恶魔档为满配搜索。</p>
-        </details>
-      </aside>
-    </div>
-  </section>
+</template>

@@ -10,7 +10,7 @@
  *  make/undo 中处理，对局与 AI 搜索共用同一套信息状态。
  * ──────────────────────────────────────────────────────────── */
 
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { GameMode, Difficulty } from '../../shared/core/types';
 import type { SearchResult } from '../../shared/ai/protocol';
 import type { JqMove } from './types';
@@ -42,6 +42,8 @@ interface Snap {
 
 const sideName = (s: Side): string => (s === 'r' ? '红' : '蓝');
 const sideTag = (s: Side): string => (s === 'r' ? '#b13a2f' : '#2b5f8f');
+
+const setGlobalStatus = gameStatus('junqi');
 
 export class JunqiController {
   private board: Board = [];

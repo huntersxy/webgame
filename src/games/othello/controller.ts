@@ -11,7 +11,7 @@
  *      在落子瞬间就已更新，动画只负责「视觉上从旧颜色翻到新颜色」。
  * ──────────────────────────────────────────────────────────── */
 
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { OthBoard, OthDisc, OthMove } from './types';
 import type { Difficulty, GameMode, Pt } from '../../shared/core/types';
 import type { SearchResult } from '../../shared/ai/protocol';
@@ -43,6 +43,8 @@ interface HistoryEntry {
 }
 
 const RESULTS_OVERRIDE = 0;
+
+const setGlobalStatus = gameStatus('othello');
 
 export class OthelloController {
   private canvas: HTMLCanvasElement;

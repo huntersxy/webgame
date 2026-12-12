@@ -207,7 +207,7 @@ async function registerServiceWorker(): Promise<void> {
 /** 由 main.ts 调用一次。开发环境不注册（插件 devOptions 已关）。 */
 export function setupPWA(): void {
   void requestPersistentStorage();
-  if (!('serviceWorker' in navigator)) return;
+  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
   // 等 load 之后再注册，别和首屏资源抢带宽
   if (document.readyState === 'complete') void registerServiceWorker();
   else window.addEventListener('load', () => void registerServiceWorker(), { once: true });

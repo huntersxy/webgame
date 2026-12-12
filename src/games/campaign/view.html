@@ -1,23 +1,13 @@
-  <section id="view-campaign" class="view">
-    <div class="page-head">
-      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><a href="#/gomoku" data-goto="gomoku">五子棋</a><span>/</span><b>战役模式</b></nav>
-      <div class="page-actions">
-        <button class="btn plain" data-goto="gomoku">← 返回对弈</button>
-      </div>
-    </div>
-    <div class="layout">
-      <div class="board-wrap">
-        <div class="board-head">
-          <h2>五子棋战役 <small>CAMPAIGN · 风格对决</small></h2>
-          <div id="camp-turn" class="turn-pill">轮到 黑方 落子</div>
-        </div>
+<template data-part="actions"><a href="#/gomoku">普通对弈</a></template>
+<template data-part="status"><div id="camp-turn" class="turn-pill">轮到黑方落子</div></template>
+<template data-part="stage">
         <div class="canvas-holder">
           <canvas id="camp-canvas" width="620" height="620"></canvas>
           <div id="camp-thinking" class="thinking hidden"><div class="spinner"></div>对手正在布防…</div>
         </div>
         <div id="camp-result" class="result-banner hidden"></div>
-      </div>
-      <aside class="panel">
+</template>
+<template data-part="controls">
         <div class="panel-block">
           <h3>战役进度</h3>
           <div class="camp-progress"><span id="camp-progress-text">已通关 0 / 5</span><div class="bar"><i id="camp-progress-bar" style="width:0%"></i></div></div>
@@ -34,12 +24,15 @@
             <button id="camp-undo" class="btn plain">悔棋</button>
           </div>
         </div>
+</template>
+<template data-part="details">
         <div class="panel-block think-box">
           <div class="think-head"><h4>对手动向</h4></div>
           <div class="think-stats" id="camp-stats">等待对局开始…</div>
           <div class="thinklog" id="camp-log"><div class="empty">击败守关者解锁后续关卡</div></div>
         </div>
-        <details class="rules"><summary>战役规则</summary><p>战役中你执黑先手，对战不同风格的守关 AI。每关风格不同——有的只守不攻，有的疯狂抢攻。破防获胜即通关，进度自动保存。</p></details>
-      </aside>
-    </div>
-  </section>
+</template>
+<template data-part="rules">
+  <h3>战役规则</h3>
+  <p>你执黑先手，先连成五子就能击败守关者。当前开放第一关「严防死守」，通关后自动保存进度。</p>
+</template>

@@ -13,6 +13,8 @@ const mime: Record<string, string> = {
   '.json': 'application/json',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
 };

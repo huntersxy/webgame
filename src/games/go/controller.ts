@@ -13,7 +13,7 @@
  *    绝不能落到新局面上（与五子棋控制器同一套防串手思路）。
  * ──────────────────────────────────────────────────────────── */
 
-import { setGlobalStatus } from '../../shared/ui/status';
+import { gameStatus } from '../../shared/ui/status';
 import type { GameMode } from '../../shared/core/types';
 import type { GoCandidate, GoLevel, GoMove, GoPositionPayload, GoColor } from './types';
 import type { SearchResult } from '../../shared/ai/protocol';
@@ -38,6 +38,8 @@ interface GoHistoryEntry {
 function defaultKomi(size: number): number {
   return size >= 19 ? 7.5 : 7;
 }
+
+const setGlobalStatus = gameStatus('go');
 
 export class GoController {
   private canvas: HTMLCanvasElement;

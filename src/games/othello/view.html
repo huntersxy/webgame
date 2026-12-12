@@ -1,24 +1,14 @@
-  <section id="view-othello" class="view">
-    <div class="page-head">
-      <nav class="crumbs"><a href="#/" data-goto="home">游戏库</a><span>/</span><b>黑白棋</b></nav>
-      <div class="page-actions">
-        <button class="btn plain" data-goto="home">← 返回游戏库</button>
-      </div>
-    </div>
-    <div class="layout">
-      <div class="board-wrap">
-        <div class="board-head">
-          <h2>黑白棋 <small>OTHELLO · 8×8 翻转棋</small></h2>
-          <div id="othello-turn" class="turn-pill red">轮到 黑方 落子</div>
-        </div>
+<template data-part="status"><div id="othello-turn" class="turn-pill">轮到黑方落子</div></template>
+<template data-part="stage">
         <div class="canvas-holder">
           <canvas id="othello-canvas" width="620" height="620"></canvas>
           <div id="othello-thinking" class="thinking hidden"><div class="spinner"></div>AI 思考中…</div>
           <div id="othello-god-thinking" class="thinking god-thinking hidden"><div class="spinner"></div>神在思考…正在算最佳点 · 约 3 秒</div>
         </div>
         <div id="o-result" class="result-banner hidden"></div>
-      </div>
-      <aside class="panel">
+</template>
+<template data-part="foot"><span class="ai-status">AI 就绪</span></template>
+<template data-part="controls">
         <div class="panel-block">
           <h3>对局设置</h3>
           <label class="row"><span>模式</span>
@@ -58,6 +48,8 @@
             <button id="o-stop" class="btn plain">⏹ 停止互搏</button>
           </div>
         </div>
+</template>
+<template data-part="details">
         <div class="panel-block info-box">
           <div class="info-line"><span>黑子</span><b id="o-black">2</b></div>
           <div class="info-line"><span>白子</span><b id="o-white">2</b></div>
@@ -72,12 +64,11 @@
           <div class="think-progress hidden" id="o-think-progress"><i></i></div>
           <div class="thinklog" id="o-think-log"><div class="empty">人机对战时自动输出深度 / 节点 / 评估 / 候选</div></div>
         </div>
-        <details class="rules"><summary>规则说明</summary>
+</template>
+<template data-part="rules">
+          <h3>黑白棋规则</h3>
           <p>8×8 棋盘，开局中央四子（黑 d5/e4，白 d4/e5），黑先。落子后必须在横、竖、斜任一方向上夹住对方棋子（己方-对方连续若干-己方），被夹住的棋子全部翻成己方颜色。</p>
           <p><b>停一手</b>：若某一方没有任何能翻转棋子的落点，必须跳过（pass）；双方都无法落子时终局，子多者胜，一样多算和棋。本作会自动处理停手并在日志与顶栏播报。</p>
           <p><b>请神上身</b>：开启后棋盘上常驻标出当前最佳点（紫色「神」标记），每落一手自动重算；再点一次「送神离开」关闭。<b>求一着</b>是单次提示（绿色虚线圈）。</p>
           <p><b>AI 说明</b>：引擎为本地 JavaScript，评估用黑白棋通行的位置权重（角 &gt; 边 &gt; 中心，角旁星位为负）与行动力差，配合迭代加深 α-β + 置换表；剩余空格进入终局区间后切换为完全搜索（精确求解）。四档难度 = 不同的思考时间预算与深度上限；恶魔档会主动抢角并在残局精确收官。</p>
-        </details>
-      </aside>
-    </div>
-  </section>
+</template>
