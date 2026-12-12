@@ -1,5 +1,5 @@
 /* ────────────────────────────────────────────────────────────
- *  scripts/tornado/patch-tornado-swf.mjs — 给《龙卷风牧场》打存档修复补丁
+ *  scripts/tornado/patch-tornado-swf.mts — 给《龙卷风牧场》打存档修复补丁
  *
  *  背景：原作有一个缺陷——过关时会把进度写进 SharedObject：
  *
@@ -20,40 +20,36 @@
  *
  *  前置：
  *    · Java 运行时（FFDec 是 Java 程序）
- *    · FFDec（JPEXS Free Flash Decompiler），首次运行自动下载到 .tmp/ffdec/
+ *    · FFDec（JPEXS Free Flash Decompiler），首次运行会下载到系统临时目录
  *
  *  用法：
- *    node scripts/tornado/patch-tornado-swf.mjs                     # 打补丁到 public/
- *    node scripts/tornado/patch-tornado-swf.mjs --check             # 只检查现有 SWF 是否已打补丁
- *    FFDec=/path/to/ffdec.jar node scripts/tornado/patch-tornado-swf.mjs
+ *    node --experimental-strip-types scripts/tornado/patch-tornado-swf.mts                     # 打补丁到 public/
+ *    node --experimental-strip-types scripts/tornado/patch-tornado-swf.mts --check             # 只检查现有 SWF 是否已打补丁
+ *    FFDec=/path/to/ffdec.jar node --experimental-strip-types scripts/tornado/patch-tornado-swf.mts
  *
  *  补丁是幂等的：已打过补丁的 SWF 会被识别并跳过。
  * ──────────────────────────────────────────────────────────── */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TMP = join(ROOT, '.tmp');
 const GAME = join(ROOT, 'public', 'games', 'tornado-ranch', 'game.swf');
-const FFDEC_DIR = join(TMP, 'ffdec');
+const FFDEC_DIR = join(tmpdir(), 'webgame-ffdec-26.3.0');
 const FFDEC_JAR = join(FFDEC_DIR, 'ffdec.jar');
 
 const CHECK_ONLY = process.argv.includes('--check');
-const FFDEC_URL =
-  'https://github.com/jindrapetrik/jpexs-decompiler/releases/download/version26.3.0/ffdec_26.3.0.zip';
+const FFDEC_URL = 'https://github.com/jindrapetrik/jpexs-decompiler/releases/download/version26.3.0/ffdec_26.3.0.zip';
 
 /** 补丁要改的那两行（原文与替换），以及必须一并修掉的反编译残留 */
 const PATCHES = [
   {
     name: '存档修复：levelReached 从存档读回',
-    from: [
-      '         masuqBonus = myData.data.infmasuqBonus;',
-      '         levelReached = 1;',
-    ].join('\n'),
+    from: ['         masuqBonus = myData.data.infmasuqBonus;', '         levelReached = 1;'].join('\n'),
     to: [
       '         masuqBonus = myData.data.infmasuqBonus;',
       '         levelReached = myData.data.inflevel == undefined ? 1 : myData.data.inflevel;',
@@ -85,12 +81,12 @@ const PATCHES = [
   },
 ];
 
-function log(msg) {
+function log(msg: string) {
   console.log(`[patch-swf] ${msg}`);
 }
 
-function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+function run(cmd: string, args: string[]) {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
 }
 
@@ -115,7 +111,7 @@ function ensureFfdec() {
   }
   const un = run('python', ['-c', `import zipfile;zipfile.ZipFile(r"${zip}").extractall(r"${FFDEC_DIR}")`]);
   if (un.code !== 0 || !existsSync(FFDEC_JAR)) {
-    log('解压失败：' + un.out.slice(0, 200));
+    log(`解压失败：${un.out.slice(0, 200)}`);
     process.exit(2);
   }
   return FFDEC_JAR;
@@ -125,8 +121,14 @@ function javaOk() {
   return run('java', ['-version']).code === 0;
 }
 
-function sha256(file) {
+function sha256(file: string) {
   return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16);
+}
+
+function tempWorkspace(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `webgame-${name}-`));
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  return dir;
 }
 
 function main() {
@@ -142,12 +144,9 @@ function main() {
   //    反编译回来若出现 getproperty inflevel，就说明补丁已在。
   const raw = readFileSync(GAME);
   const alreadyPatched = () => {
-    const probeSrc = join(TMP, 'swf-patch-probe');
-    rmSync(probeSrc, { recursive: true, force: true });
-    mkdirSync(probeSrc, { recursive: true });
+    const probeSrc = tempWorkspace('swf-patch-probe');
     const ff = ensureFfdec();
-    const r = run('java', ['-jar', ff, '-selectclass', 'TornadoRanch', '-format', 'script:pcode',
-      '-export', 'script', probeSrc, GAME]);
+    const r = run('java', ['-jar', ff, '-selectclass', 'TornadoRanch', '-format', 'script:pcode', '-export', 'script', probeSrc, GAME]);
     const f = join(probeSrc, 'scripts', 'TornadoRanch.pcode');
     if (r.code !== 0 || !existsSync(f)) return null; // 判定不了
     const pcode = readFileSync(f, 'utf8');
@@ -185,9 +184,7 @@ function main() {
   }
   const ffdec = ensureFfdec();
 
-  const work = join(TMP, 'swf-patch');
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
+  const work = tempWorkspace('swf-patch');
   const srcDir = join(work, 'src');
   const outSwf = join(work, 'patched.swf');
   const original = join(work, 'original.swf');
@@ -198,7 +195,7 @@ function main() {
   const ex = run('java', ['-jar', ffdec, '-export', 'script', srcDir, original]);
   const asFiles = existsSync(srcDir) ? readdirSync(join(srcDir, 'scripts')).filter((f) => f.endsWith('.as')) : [];
   if (ex.code !== 0 || asFiles.length === 0) {
-    log('反编译失败：' + ex.out.slice(-400));
+    log(`反编译失败：${ex.out.slice(-400)}`);
     process.exit(1);
   }
   log(`导出 ${asFiles.length} 个脚本`);
@@ -246,7 +243,7 @@ function main() {
   const im = run('java', ['-jar', ffdec, '-importScript', original, outSwf, join(srcDir, 'scripts')]);
   const compileFailed = /SEVERE|Error:/i.test(im.out);
   if (im.code !== 0 || !existsSync(outSwf) || compileFailed) {
-    log('编译失败：' + im.out.slice(-600));
+    log(`编译失败：${im.out.slice(-600)}`);
     process.exit(1);
   }
 
@@ -254,8 +251,7 @@ function main() {
   //    不能搜源码文本——三元表达式编译后已被拆成多条指令，原文本不复存在。
   log('校验产物…');
   const checkDir = join(work, 'verify');
-  const vc = run('java', ['-jar', ffdec, '-selectclass', 'TornadoRanch', '-format', 'script:pcode',
-    '-export', 'script', checkDir, outSwf]);
+  const vc = run('java', ['-jar', ffdec, '-selectclass', 'TornadoRanch', '-format', 'script:pcode', '-export', 'script', checkDir, outSwf]);
   const vf = join(checkDir, 'scripts', 'TornadoRanch.pcode');
   if (vc.code !== 0 || !existsSync(vf)) {
     log('校验失败：无法反编译产物');

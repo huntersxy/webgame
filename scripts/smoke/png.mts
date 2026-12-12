@@ -1,5 +1,5 @@
 /* ────────────────────────────────────────────────────────────
- *  scripts/smoke/png.mjs — 极简 PNG 解码器（仅供冒烟脚本做像素判定）
+ *  scripts/smoke/png.mts — 极简 PNG 解码器（仅供冒烟脚本做像素判定）
  *
  *  headless 截图拿到的是 PNG 字节流，Node 没有内置解码器。这里只实现
  *  验证需要的那一小块：8 位、非隔行的灰度 / 真彩 / 索引 / 带 alpha 图，
@@ -13,12 +13,18 @@
 
 import { inflateSync } from 'node:zlib';
 
+export interface RgbaImage {
+  width: number;
+  height: number;
+  data: Buffer;
+}
+
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** 每像素通道数 */
-const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 
-function paeth(a, b, c) {
+function paeth(a: number, b: number, c: number) {
   const p = a + b - c;
   const pa = Math.abs(p - a);
   const pb = Math.abs(p - b);
@@ -31,7 +37,7 @@ function paeth(a, b, c) {
  * 解码 PNG 为 { width, height, data }，data 为 RGBA 字节。
  * @param {Buffer} buf
  */
-export function decodePng(buf) {
+export function decodePng(buf: Buffer): RgbaImage {
   if (!buf.subarray(0, 8).equals(PNG_SIG)) throw new Error('不是 PNG 数据');
 
   let pos = 8;
@@ -102,16 +108,27 @@ export function decodePng(buf) {
       const o = (y * width + x) * 4;
       const s = x * ch;
       if (colorType === 6) {
-        out[o] = line[s]; out[o + 1] = line[s + 1]; out[o + 2] = line[s + 2]; out[o + 3] = line[s + 3];
+        out[o] = line[s];
+        out[o + 1] = line[s + 1];
+        out[o + 2] = line[s + 2];
+        out[o + 3] = line[s + 3];
       } else if (colorType === 2) {
-        out[o] = line[s]; out[o + 1] = line[s + 1]; out[o + 2] = line[s + 2]; out[o + 3] = 255;
+        out[o] = line[s];
+        out[o + 1] = line[s + 1];
+        out[o + 2] = line[s + 2];
+        out[o + 3] = 255;
       } else if (colorType === 0) {
-        out[o] = out[o + 1] = out[o + 2] = line[s]; out[o + 3] = 255;
+        out[o] = out[o + 1] = out[o + 2] = line[s];
+        out[o + 3] = 255;
       } else if (colorType === 4) {
-        out[o] = out[o + 1] = out[o + 2] = line[s]; out[o + 3] = line[s + 1];
+        out[o] = out[o + 1] = out[o + 2] = line[s];
+        out[o + 3] = line[s + 1];
       } else if (colorType === 3) {
+        if (!palette) throw new Error('索引 PNG 缺少调色板');
         const p = line[s] * 3;
-        out[o] = palette[p]; out[o + 1] = palette[p + 1]; out[o + 2] = palette[p + 2];
+        out[o] = palette[p];
+        out[o + 1] = palette[p + 1];
+        out[o + 2] = palette[p + 2];
         out[o + 3] = trns && line[s] < trns.length ? trns[line[s]] : 255;
       }
     }
@@ -123,7 +140,7 @@ export function decodePng(buf) {
 }
 
 /** 画面统计：用于判断「有实际画面」而不是空白/纯色 */
-export function imageStats(img) {
+export function imageStats(img: RgbaImage) {
   const { data } = img;
   const seen = new Set();
   let sum = 0;
@@ -156,7 +173,7 @@ export function imageStats(img) {
 }
 
 /** 两张同尺寸图的差异比例（0~1），按通道差超过阈值的像素计 */
-export function diffRatio(a, b, threshold = 12) {
+export function diffRatio(a: RgbaImage, b: RgbaImage, threshold = 12) {
   if (a.data.length !== b.data.length) return 1;
   let n = 0;
   for (let i = 0; i < a.data.length; i += 4) {

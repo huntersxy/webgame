@@ -15,22 +15,15 @@ const crossOriginIsolationHeaders = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-/**
- * 运行时按需缓存的资产目录（含 WASM、权重、开局库，合计约 27MB）。
- *
- * 这些文件**不进 Service Worker 预缓存清单**——否则首次安装就要拉 27MB，
- * 而且多数访客只玩其中一两款。改为运行时 CacheFirst：玩家真正用到的引擎
- * 第一次加载后即落盘，之后断网也能开局。
- *
- * `ruffle` 是 Flash 播放器运行时（约 14MB，其中真正下载的 SIMD 内核约 3.8MB），
- * `games` 是随站点分发的游戏本体；两者同理——只有进到龙卷风页才需要。
- */
-const ENGINE_DIRS = ['rapfi', 'go', 'xqnn', 'xqwlight', 'egaroucid', 'ddz', 'ort', 'ruffle', 'games'];
+// 按需缓存游戏资源与共享运行时。模型、WASM 与 SWF 在首次使用时才下载。
+const RUNTIME_DIRS = ['games', 'runtimes'];
+const runtimeAssetPattern = /\/(?:games|runtimes)\//;
 
-/** 运行时缓存的 URL 匹配（不锚定行首，兼容部署到子目录的情况）
- *  覆盖各引擎目录；onnxruntime 的 glue/二进制现在也在 /ort/ 下，
- *  改走 public/ 是为了避开静态主机对 .mjs 的 MIME 缺失（见 src/games/ddz/worker.ts）。 */
-const engineAssetPattern = new RegExp(`/(${ENGINE_DIRS.join('|')})/`);
+const pwaIcons = [
+  { src: 'app/icons/pwa-192.png', sizes: '192x192', type: 'image/png' },
+  { src: 'app/icons/pwa-512.png', sizes: '512x512', type: 'image/png' },
+  { src: 'app/icons/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' as const },
+];
 
 /**
  * 不值得再压一遍的文件。
@@ -77,7 +70,7 @@ const BUILD_ID = resolveBuildId();
 /**
  * 剔除 onnxruntime 打包时自动产出的 ort-wasm 兜底拷贝（约 20MB 部署体积）。
  *
- * ddz-worker 在 configureEnv() 里已把 wasmPaths 固定指向 /ort/（public/ 下由
+ * ddz-worker 在 configureEnv() 里已把 wasmPaths 固定指向 /runtimes/onnx/（public/ 下由
  * copy-ort-wasm.mjs 维护的拷贝），任何会话创建都先走它；Vite 按
  * `new URL(..., import.meta.url)` 照常 emit 的这份 assets/ort-wasm-* 只是
  * 「wasmPaths 未设置」时的兜底分支，运行时永远取不到——连同预压缩副本纯属死重。
@@ -183,11 +176,7 @@ export default defineConfig({
         background_color: '#f2f6f5',
         theme_color: '#10a88c',
         categories: ['games', 'entertainment'],
-        icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
+        icons: pwaIcons,
       },
       workbox: {
         // 预缓存应用外壳：HTML / JS / CSS / SVG / 图片。
@@ -198,11 +187,9 @@ export default defineConfig({
           'workbox-*.js',
           // 这四个会被插件**自动**加入预缓存（manifest.icons 里声明的图标 + manifest
           // 本身），glob 再匹配一次就会各来一遍。这里显式挡掉，保证清单零重复。
-          'pwa-192.png',
-          'pwa-512.png',
-          'pwa-maskable-512.png',
+          ...pwaIcons.map(({ src }) => src),
           'manifest.webmanifest',
-          ...ENGINE_DIRS.map((d) => `${d}/**`),
+          ...RUNTIME_DIRS.map((d) => `${d}/**`),
         ],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // 单页应用：任何导航请求回落到预缓存好的 index.html。
@@ -216,7 +203,7 @@ export default defineConfig({
         skipWaiting: true,
         runtimeCaching: [
           {
-            urlPattern: engineAssetPattern,
+            urlPattern: runtimeAssetPattern,
             handler: 'CacheFirst',
             options: {
               cacheName: 'pond-engine-assets',

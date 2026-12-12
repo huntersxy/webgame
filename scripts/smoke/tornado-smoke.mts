@@ -1,5 +1,5 @@
 /* ────────────────────────────────────────────────────────────
- *  scripts/smoke/tornado-smoke.mjs — 《龙卷风牧场》浏览器冒烟（30s 预算）
+ *  scripts/smoke/tornado-smoke.mts — 《龙卷风牧场》浏览器冒烟（30s 预算）
  *
  *  这一页跑的是原作 Flash 游戏本体，由自托管的 Ruffle 解释执行。
  *  本脚本确认「访客不需要装 Flash 也能玩」这件事真的成立：
@@ -20,175 +20,110 @@
  *     不再是 sleep(1000)/sleep(4500) 这种固定空耗；
  *  ③ 每步上限之和 < 看门狗，最坏情况也是失败而不是挂起。
  *
- *  像素判定走截图解码（scripts/smoke/png.mjs），而不是在页面里 drawImage：
+ *  像素判定走截图解码（scripts/smoke/png.mts），而不是在页面里 drawImage：
  *  Ruffle 的 canvas 是 WebGL2 且未开 preserveDrawingBuffer，绘制缓冲在合成后
  *  即失效，drawImage 读回来恒为全透明。
  *
- *  用法：node scripts/smoke/tornado-smoke.mjs [url]
+ *  用法：node --experimental-strip-types scripts/smoke/tornado-smoke.mts [url]
  *        不带参数 = 自己起服务器（推荐）；带 url = 用你指定的地址
  *  退出码 0 = 全部通过。
  * ──────────────────────────────────────────────────────────── */
 
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join, normalize, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { decodePng, imageStats, diffRatio } from './png.mjs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { openEdge } from '../lib/edge.mts';
+import { previewDist } from '../lib/preview.mts';
+import { decodePng, diffRatio, imageStats } from './png.mts';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DIST = join(ROOT, 'dist');
-const OUT = join(ROOT, '.tmp', 'shots-tornado');
-const EDGE = process.env.EDGE_BIN || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const CDP_PORT = 9541;
+const OUT = mkdtempSync(join(tmpdir(), 'webgame-tornado-shots-'));
+let server: Awaited<ReturnType<typeof previewDist>> | undefined;
+let browser: Awaited<ReturnType<typeof openEdge>> | undefined;
+
 const BUDGET_MS = 30_000;
 
 /* ── 硬看门狗：整个脚本的预算是 30s，到点必收口 ──
    unref() 让定时器本身不拖住事件循环；正常跑完会 clearTimeout。 */
 const watchdog = setTimeout(() => {
   console.error(`\nFAIL  超过 ${BUDGET_MS / 1000}s 预算，强制收口`);
-  cleanup();
-  process.exit(1);
+  server?.close();
+  void (browser?.close() ?? Promise.resolve()).finally(() => process.exit(1));
 }, BUDGET_MS);
 watchdog.unref?.();
 
-mkdirSync(OUT, { recursive: true });
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
 const since = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
 
 let pass = 0;
 let fail = 0;
-const check = (n, c, e = '') => {
-  if (c) { pass++; console.log(`  ok  ${n}   [${since()}]`); }
-  else { fail++; console.log(`FAIL  ${n}${e ? `  ${e}` : ''}   [${since()}]`); }
-};
-
-/* ── 只读静态服务器（指向 dist/），带正确的 wasm MIME ── */
-const MIME = {
-  '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.wasm': 'application/wasm', '.swf': 'application/x-shockwave-flash',
-  '.json': 'application/json', '.css': 'text/css', '.png': 'image/png',
-  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-};
-let server = null;
-let edge = null;
-let profile = null;
-
-function cleanup() {
-  try { server?.close(); } catch { /* 已关 */ }
-  try { edge?.kill(); } catch { /* 已退 */ }
-  try { if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* Windows 偶发占用 */ }
-}
-
-/** 起服务器；dist 不存在则直接用 vite preview 也没意义，直接判失败 */
-async function startServer() {
-  if (!existsSync(DIST)) {
-    console.error(`FAIL  dist/ 不存在，先跑 npm run build   [${since()}]`);
-    process.exit(1);
+const check = (n: string, c: boolean, e = '') => {
+  if (c) {
+    pass++;
+    console.log(`  ok  ${n}   [${since()}]`);
+  } else {
+    fail++;
+    console.log(`FAIL  ${n}${e ? `  ${e}` : ''}   [${since()}]`);
   }
-  server = createServer(async (req, res) => {
-    let p = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (p === '/') p = '/index.html';
-    try {
-      const body = await readFile(join(DIST, normalize(p).replace(/^(\.\.[/\\])+/, '')));
-      res.writeHead(200, { 'Content-Type': MIME[extname(p)] || 'application/octet-stream' });
-      res.end(body);
-    } catch {
-      res.writeHead(404); res.end('404');
-    }
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return `http://127.0.0.1:${server.address().port}`;
-}
-
-let id = 0;
-function rpc(ws, method, params = {}, timeout = 8000) {   // 单个调用 8s 上限，卡住立刻暴露
-  return new Promise((res, rej) => {
-    const mid = ++id;
-    const onMsg = (ev) => {
-      const m = JSON.parse(ev.data);
-      if (m.id !== mid) return;
-      ws.removeEventListener('message', onMsg);
-      m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result);
-    };
-    ws.addEventListener('message', onMsg);
-    ws.send(JSON.stringify({ id: mid, method, params }));
-    setTimeout(() => rej(new Error(`${method} timeout`)), timeout);
-  });
-}
+};
 
 /** 轮询直到条件成立；间隔 150ms，到 deadline 仍未成立就返回最后一次值 */
-async function until(fn, deadlineMs, intervalMs = 150) {
+async function until<T>(fn: () => T | Promise<T>, deadlineMs: number, intervalMs = 150) {
   const end = Date.now() + deadlineMs;
-  let val;
   for (;;) {
-    val = await fn();
+    const val = await fn();
     if (val) return val;
     if (Date.now() >= end) return val;
     await sleep(intervalMs);
   }
 }
 
-const requested = [];
-const errors = [];
+const requested: Array<{ url: string; status: number; type: string }> = [];
+const errors: string[] = [];
 
 try {
-  const base = process.argv[2] || (await startServer());
+  let base = process.argv[2];
+  if (!base) {
+    server = await previewDist();
+    base = server.url;
+  }
+  const origin = new URL(base).origin;
   console.log(`服务器 ${base}   [${since()}]`);
-
-  profile = mkdtempSync(join(tmpdir(), 'tornado-smoke-'));
-  edge = spawn(EDGE, [
-    '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required',
-    '--window-size=1280,1000', '--force-device-scale-factor=1', `${base}/#/tornado`,
-  ], { stdio: 'ignore' });
-
-  const wsUrl = await until(async () => {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
-      return list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl)?.webSocketDebuggerUrl || null;
-    } catch { return null; }
-  }, 8000);
-  if (!wsUrl) throw new Error('CDP 未就绪');
-  console.log(`CDP 就绪   [${since()}]`);
-
-  const ws = new WebSocket(wsUrl);
-  await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
-  ws.addEventListener('message', (e) => {
-    const m = JSON.parse(e.data);
-    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
-    if (m.method === 'Network.responseReceived') requested.push({ url: m.params.response.url, status: m.params.response.status, type: m.params.type });
+  browser = await openEdge(`${base}/#/tornado`, {
+    flags: ['--autoplay-policy=no-user-gesture-required', '--window-size=1280,1000', '--force-device-scale-factor=1'],
   });
+  console.log(`CDP 就绪   [${since()}]`);
+  const { evaluate: ev, rpc, on } = browser;
+  on('Runtime.exceptionThrown', ({ exceptionDetails }) => errors.push(exceptionDetails.exception?.description ?? exceptionDetails.text));
+  on('Log.entryAdded', ({ entry }) => {
+    if (entry.level === 'error') errors.push(entry.text);
+  });
+  on('Network.responseReceived', ({ response, type }) => requested.push({ url: response.url, status: response.status, type }));
+
   // 页面刚被 Edge 打开时可能还在导航，此时发 CDP 命令会得到
   // "Not attached to an active page"。先等页面进入可 attach 状态，
   // 再开各域；这是等待条件成立，不是把失败重试掉。
-  await until(async () => {
-    try {
-      const r = await rpc(ws, 'Runtime.evaluate', { expression: '1', returnByValue: true }, 1500);
-      return r?.result?.value === 1;
-    } catch { return false; }
-  }, 8000, 200);
-  await rpc(ws, 'Runtime.enable');
-  await rpc(ws, 'Log.enable');
-  await rpc(ws, 'Network.enable');
-  await rpc(ws, 'Page.enable');
+  await until(
+    async () => {
+      try {
+        return (await ev<number>('1', 1500)) === 1;
+      } catch {
+        return false;
+      }
+    },
+    8000,
+    200,
+  );
+  await rpc('Runtime.enable');
+  await rpc('Log.enable');
+  await rpc('Network.enable');
+  await rpc('Page.enable');
 
   // 开完域再重载一次：页面的首个加载发生在 Network.enable 之前，
   // 那次 ruffle.js 的响应我们收不到（实测偶发表现为「ruffle.js 已加载」拿到空数组）。
   // 重载后所有请求都在监听之下，资源检查才稳定。
-  await rpc(ws, 'Page.reload', { ignoreCache: false });
+  await rpc('Page.reload', { ignoreCache: false });
   await sleep(400);
-
-  const ev = async (expr) => {
-    const r = await rpc(ws, 'Runtime.evaluate', { expression: expr, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result?.value;
-  };
 
   /**
    * 截取舞台区域并解码成 RGBA（截图为设备像素，box 为 CSS 像素）。
@@ -199,10 +134,10 @@ try {
    * 给一个有界重试（2 次），而不是把超时放大——放大只会让失败更慢。
    */
   const capturePng = async () => {
-    let lastErr;
+    let lastErr: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const s = await rpc(ws, 'Page.captureScreenshot', { format: 'png' }, 4000);
+        const s = await rpc<{ data: string }>('Page.captureScreenshot', { format: 'png' }, 4000);
         return Buffer.from(s.data, 'base64');
       } catch (err) {
         lastErr = err;
@@ -212,7 +147,8 @@ try {
     throw lastErr;
   };
 
-  const stageShot = async (name, box) => {
+  type StageBox = { x: number; y: number; w: number; h: number };
+  const stageShot = async (name: string | null, box: StageBox) => {
     const png = await capturePng();
     if (name) writeFileSync(join(OUT, `${name}.png`), png);
     const full = decodePng(png);
@@ -230,7 +166,7 @@ try {
 
   console.log('== Flash 播放器装配 ==');
   // 首次进入要取约 3.8MB 的 SIMD 内核并初始化；轮询到就绪即走，不等满
-  const mounted = await until(() => ev(`!!document.querySelector('#t-stage ruffle-player')`), 9000);
+  const mounted = await until(() => ev<boolean>(`!!document.querySelector('#t-stage ruffle-player')`), 9000);
   check('播放器元素已挂载到舞台', mounted);
   if (!mounted) throw new Error('播放器未挂载，后续检查无意义');
 
@@ -240,23 +176,23 @@ try {
   // 轮询（状态还是「正在载入游戏…」）时就当成满足条件而退出。
   let lastStatus = '';
   const cleared = await until(async () => {
-    lastStatus = await ev(`(() => { const s = document.getElementById('t-status'); return s && !s.classList.contains('hidden') ? s.textContent : ''; })()`);
+    lastStatus = await ev<string>(
+      `(() => { const s = document.getElementById('t-status'); return s && !s.classList.contains('hidden') ? s.textContent : ''; })()`,
+    );
     return lastStatus === '';
   }, 8000);
   check('加载状态已清空（游戏已就绪）', cleared === true, `status="${lastStatus}"`);
 
   // 取舞台矩形本身也要轮询：状态行清空与元素在 DOM 里是两件独立的事，
   // 不能假定前者成立时后者一定就位（实测有一轮在 1.9s 读到 null）。
-  let box = null;
-  await until(async () => {
-    box = await ev(`(() => {
+  const readStageBox = async (): Promise<StageBox | null> =>
+    ev<StageBox | null>(`(() => {
       const p = document.querySelector('#t-stage ruffle-player');
       if (!p) return null;
       const r = p.getBoundingClientRect();
-      return r.width > 0 ? JSON.stringify({ x: r.x, y: r.y, w: r.width, h: r.height }) : null;
-    })()`).then((s) => (s ? JSON.parse(s) : null)).catch(() => null);
-    return box !== null;
-  }, 5000);
+      return r.width > 0 ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
+    })()`).catch(() => null);
+  const box = await until(readStageBox, 5000);
   if (!box) throw new Error('舞台元素始终未就位');
   check('舞台按 4:3 呈现', Math.abs(box.w / box.h - 4 / 3) < 0.05, JSON.stringify(box));
 
@@ -270,18 +206,21 @@ try {
     return stats.opaque > title.width * title.height * 0.5 && stats.distinct > 24;
   }, 5000);
   check('舞台画面非空白', stats.opaque > title.width * title.height * 0.5, `opaque=${stats.opaque}/${stats.total}`);
-  check('画面有层次（不是纯色块）', stats.distinct > 24 && stats.dominantRatio < 0.9,
-    `distinct=${stats.distinct} dominant=${(stats.dominantRatio * 100).toFixed(1)}% mean=${stats.mean.toFixed(1)}`);
+  check(
+    '画面有层次（不是纯色块）',
+    stats.distinct > 24 && stats.dominantRatio < 0.9,
+    `distinct=${stats.distinct} dominant=${(stats.dominantRatio * 100).toFixed(1)}% mean=${stats.mean.toFixed(1)}`,
+  );
 
   console.log('== 资源来自本站 ==');
   // 三个关键资源各自等它的响应到达再判定。不能假定「画面出来了 ⇒ 所有请求都已
   // 记录」：ruffle.js 与画面渲染是并行的，先到先记，固定顺序读数组会偶发扑空
   // （实测同一脚本两次运行，一次 2.9s 抓到、一次 1.8s 读成空数组）。
-  const seen = (re) => requested.filter((r) => re.test(r.url) && r.status === 200);
-  const gotRuffleJs = await until(() => seen(/\/ruffle\/ruffle\.js/).length > 0, 3000);
-  const ruffleJs = seen(/\/ruffle\/ruffle\.js/);
-  const gotWasm = await until(() => seen(/\/ruffle\/[0-9a-f]{20}\.wasm/).length > 0, 3000);
-  const wasm = seen(/\/ruffle\/[0-9a-f]{20}\.wasm/);
+  const seen = (re: RegExp) => requested.filter((r) => re.test(r.url) && r.status === 200);
+  const gotRuffleJs = await until(() => seen(/\/runtimes\/ruffle\/ruffle\.js/).length > 0, 3000);
+  const ruffleJs = seen(/\/runtimes\/ruffle\/ruffle\.js/);
+  const gotWasm = await until(() => seen(/\/runtimes\/ruffle\/[0-9a-f]{20}\.wasm/).length > 0, 3000);
+  const wasm = seen(/\/runtimes\/ruffle\/[0-9a-f]{20}\.wasm/);
   const gotSwf = await until(() => seen(/\/games\/tornado-ranch\/game\.swf/).length > 0, 3000);
   const swf = seen(/\/games\/tornado-ranch\/game\.swf/);
   // 「第三方」= 不是本站、也不是浏览器/系统自身发起的请求。
@@ -289,8 +228,10 @@ try {
   // *.kaspersky-labs.com 的探针请求；那是杀软的中间人行为，不是页面发起的，
   // 不排除掉会让这条检查在本机永远失败、在 CI 上却通过。
   const INJECTED = /kaspersky-labs\.com|kaspersky\.com/i;
-  const foreign = requested.filter((r) =>
-    r.type !== 'other' && !r.url.startsWith(base) && !/^data:|^blob:/.test(r.url) && !INJECTED.test(r.url));
+  const foreign = requested.filter(
+    (r) =>
+      r.type !== 'other' && !(r.url === origin || r.url.startsWith(`${origin}/`)) && !/^data:|^blob:/.test(r.url) && !INJECTED.test(r.url),
+  );
   check('ruffle.js 已加载', gotRuffleJs === true, JSON.stringify(ruffleJs));
   check('Flash 内核 .wasm 已加载', gotWasm === true, JSON.stringify(wasm));
   check('游戏本体 SWF 已加载', gotSwf === true, JSON.stringify(swf));
@@ -306,11 +247,11 @@ try {
   const x = Math.round(box.x + box.w * 0.5);
   const y = Math.round(box.y + box.h * 0.82);
   const clickOnce = async () => {
-    await rpc(ws, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-    await rpc(ws, 'Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1, buttons: 1 });
-    await rpc(ws, 'Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1, buttons: 0 });
+    await rpc('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await rpc('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1, buttons: 1 });
+    await rpc('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1, buttons: 0 });
   };
-  const waitForChange = async (ms) => {
+  const waitForChange = async (ms: number) => {
     let d = 0;
     await until(async () => {
       const after = await stageShot(null, box);
@@ -333,15 +274,15 @@ try {
   // 缺少设备字体（Arial）会让 Ruffle 打警告但不影响运行；只看真正的异常
   const fatal = errors.filter((e) => !/Failed to load resource: the server responded with a status of 404/.test(e));
   check('无未捕获异常', fatal.length === 0, fatal.slice(0, 3).join(' | '));
-
-  ws.close();
 } catch (err) {
   fail++;
-  console.log(`FAIL  冒烟脚本异常  ${err?.stack ?? err}   [${since()}]`);
+  console.log(`FAIL  冒烟脚本异常  ${err instanceof Error ? err.stack : err}   [${since()}]`);
 } finally {
   clearTimeout(watchdog);
-  cleanup();
+  server?.close();
+  await browser?.close();
 }
 
+console.log(`截图目录 ${OUT}`);
 console.log(`\n${pass} 通过 / ${fail} 失败   用时 ${since()}`);
 process.exit(fail === 0 ? 0 : 1);

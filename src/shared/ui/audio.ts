@@ -3,10 +3,11 @@
  *  + BGM playback (demon mode / 斗地主) via media elements.
  * ──────────────────────────────────────────────────────────── */
 
+import { publicAssetUrl } from '../assets/url';
 import demonBgmUrl from '../assets/demon-bgm.m4a';
 
 /** 斗地主牌桌 BGM。放在 public/ 下，由 Service Worker 按需缓存。 */
-const DDZ_BGM_URL = '/ddz/bgm/ddz-theme.mp3';
+const DDZ_BGM_URL = publicAssetUrl('games/ddz/bgm/ddz-theme.mp3');
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;

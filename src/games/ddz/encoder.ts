@@ -1,5 +1,5 @@
 /* ───────────────────────────────────────────────────────────────
- *  src/ddz/encoder.ts — DouZero 特征编码器
+ *  src/games/ddz/encoder.ts — DouZero 特征编码器
  *
  *  移植自官方 kwai/DouZero douzero/env/env.py 的 get_obs 系列：
  *    · x：角色相关特征（地主 373 维，农民 484 维），每个候选走法一行

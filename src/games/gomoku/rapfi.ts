@@ -3,9 +3,9 @@
  *  protocol over a nested classic worker). Runs inside ai/worker.ts.
  *
  *  Rapfi is the gomocup-level C++ engine (github.com/dhbloo/rapfi),
- *  compiled to WebAssembly. The engine files live in public/rapfi/
+ *  compiled to WebAssembly. The engine files live in public/games/gomoku/rapfi/
  *  (rapfi-{multi,single}.{js,wasm} + rapfi.data with mix9svq NNUE
- *  weights) and are loaded by public/rapfi/engine-worker.js. The multi build needs
+ *  weights) and are loaded by public/games/gomoku/rapfi/engine-worker.js. The multi build needs
  *  SharedArrayBuffer (nginx must send COOP/COEP headers); without
  *  it we transparently use the single-thread build, and if the
  *  wasm fails to load entirely the caller falls back to the
@@ -193,12 +193,12 @@ export class RapfiEngine extends WorkerEngine<void, RapfiMsg> {
   protected emptyReply(): void {}
 
   protected workerUrl(): string {
-    // public/rapfi/ 的文件按站点根目录原样分发。URL 用 BASE_URL 手拼而不是
+    // public/games/gomoku/rapfi/ 的文件按站点根目录原样分发。URL 用 BASE_URL 手拼而不是
     // `new URL(x, import.meta.url)`，Vite 才不会去打包这个 classic worker
-    // （它的 importScripts 相对自己所在的 /rapfi/ 解析）。?v= 顶掉引擎更新后
+    // （它的 importScripts 相对自己所在的 /games/gomoku/rapfi/ 解析）。?v= 顶掉引擎更新后
     // 浏览器对旧文件的启发式缓存。
     const base = import.meta.env.BASE_URL || '/';
-    return new URL(`${base}rapfi/engine-worker.js?v=${ASSET_VERSION}`, self.location.href).href;
+    return new URL(`${base}games/gomoku/rapfi/engine-worker.js?v=${ASSET_VERSION}`, self.location.href).href;
   }
 
   protected initMessage(extra?: unknown): { message: unknown; transfer?: Transferable[] } {

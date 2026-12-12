@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 PWA 图标（public/ 下的 pwa-*.png 与 apple-touch-icon.png）。
+"""生成 PWA 图标（public/app/icons/）。
 
 图标是「品牌色圆角方块 + 🐟」。之所以用脚本而不是手放的二进制：
 品牌色或标记一改，图标能一条命令重出，不用去翻设计稿。
@@ -7,7 +7,7 @@
 用法（需要 Pillow，Windows 上用系统自带的 Segoe UI Emoji 字体）：
     python scripts/assets/generate-pwa-icons.py
 
-只依赖标准库 + Pillow，不改动除 public/ 下图标以外的任何文件。
+只依赖标准库 + Pillow，只写入 public/app/icons/。
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ except ImportError:  # pragma: no cover - 环境缺失时给出可执行提示
     sys.exit('缺少 Pillow：pip install pillow')
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'public'
+OUT = ROOT / 'public' / 'app' / 'icons'
 
 BRAND = (16, 168, 140)  # #10a88c，与 index.html 的 theme-color / favicon 一致
 MARK = '🐟'

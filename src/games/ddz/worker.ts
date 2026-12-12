@@ -8,8 +8,9 @@
  * ─────────────────────────────────────────────────────────────── */
 
 // 只取 wasm 后端构建：主入口会拖入 webgl/webgpu 与 28MB 的 jsep 运行时，这里用不到
+import { publicAssetUrl } from '../../shared/assets/url';
 import * as ort from 'onnxruntime-web/wasm';
-// glue 与 14MB 的 .wasm 二进制放在 /public/ort/ 下，由 scripts/build/copy-ort-wasm.mts
+// glue 与 14MB 的 .wasm 二进制放在 public/runtimes/onnx/ 下，由 scripts/build/copy-ort-wasm.mts
 // 在 predev / prebuild 时从 node_modules 同步过去。
 //
 // 为什么不走 Vite 的 ?url：那样构建产物是带 hash 的 /assets/*.mjs，而 .mjs 在不少
@@ -28,10 +29,10 @@ function reply(msg: DdzWorkerResponse): void {
 const sessions: Partial<Record<'landlord' | 'landlord_up' | 'landlord_down', ort.InferenceSession>> = {};
 
 function configureEnv(): void {
-  // 固定路径：由 copy-ort-wasm.mjs 同步到 public/ort/，dev 与构建两态一致。
+  // 固定路径：由 copy-ort-wasm.mts 同步到 public/runtimes/onnx/，dev 与构建两态一致。
   ort.env.wasm.wasmPaths = {
-    mjs: '/ort/ort-wasm-simd-threaded.js',
-    wasm: '/ort/ort-wasm-simd-threaded.wasm',
+    mjs: publicAssetUrl('runtimes/onnx/ort-wasm-simd-threaded.js'),
+    wasm: publicAssetUrl('runtimes/onnx/ort-wasm-simd-threaded.wasm'),
   };
   // 单线程：网络极小（每层几百神经元），单线程已 <10ms，且不依赖 SAB
   ort.env.wasm.numThreads = 1;

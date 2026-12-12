@@ -5,19 +5,20 @@
  *  URL、并在后台把数据包拉下来，而**不必**把整个 RapfiEngine 客户端
  *  拖进主包（那个模块只在 AI Worker 里用）。
  *
- *  版本号纪律：只要动了 public/rapfi/ 下任何文件，必须把
- *  RAPFI_ASSET_VERSION 加一版。因为 /rapfi/ 线上是
+ *  版本号纪律：只要动了 public/games/gomoku/rapfi/ 下任何文件，必须把
+ *  RAPFI_ASSET_VERSION 加一版。因为 /games/gomoku/rapfi/ 线上是
  *  `Cache-Control: immutable, max-age=31536000`，浏览器和 CDN 都会
  *  按 URL 长期缓存——不换版本号，老访客永远拿不到新引擎。
  * ──────────────────────────────────────────────────────────── */
 
-/** 资源修订号：故意不用日期；改了 public/rapfi/ 才递增。 */
+import { publicAssetUrl } from '../../shared/assets/url';
+
+/** 资源修订号：故意不用日期；改了 public/games/gomoku/rapfi/ 才递增。 */
 export const RAPFI_ASSET_VERSION = 'c1';
 
 /** 引擎资源 URL（与 engine-worker.js 内部的 locateFile 拼法保持一致）。 */
 export function rapfiAssetUrl(file: string): string {
-  const base = (import.meta.env?.BASE_URL) || '/';
-  return `${base}rapfi/${file}?v=${RAPFI_ASSET_VERSION}`;
+  return publicAssetUrl(`games/gomoku/rapfi/${file}?v=${RAPFI_ASSET_VERSION}`);
 }
 
 /** 数据包大小（用于进度条在还没拿到响应头时先显示一个总数）。 */

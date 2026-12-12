@@ -1,6 +1,6 @@
 /* ────────────────────────────────────────────────────────────
  *  engine-worker.js — classic (non-module) worker that hosts the
- *  Rapfi WASM engine. Lives in public/rapfi/ next to the wasm
+ *  Rapfi WASM engine. Lives in public/games/gomoku/rapfi/ next to the wasm
  *  files, loaded via importScripts (unavailable in module workers).
  *
  *  Messages in:  { type: 'init' }  { type: 'cmd', data: string }

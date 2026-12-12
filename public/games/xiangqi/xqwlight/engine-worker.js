@@ -2,7 +2,7 @@
  *  engine-worker.js — classic（非 module）worker，托管 XQWLight 引擎
  *
  *  为什么是独立 worker 而不是直接用 src/xiangqi/search.ts：
- *  ① 许可隔离：public/xqwlight/ 下的 position.js / search.js / book.js 是
+ *  ① 许可隔离：public/games/xiangqi/xqwlight/ 下的 position.js / search.js / book.js 是
  *     上游（xqbase/xqwlight，GPL-2.0+）**原样**搬过来的独立程序，不被
  *     打进本项目的 bundle，避免 GPL 传染到 MIT 的主程序。
  *  ② 它是同步 JS：搜索时整条线程被占满，放在 AI Worker 里会顶住围棋/

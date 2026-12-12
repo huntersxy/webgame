@@ -1,4 +1,4 @@
-# public/xqwlight/ — XQWLight（象棋小巫师）经典引擎
+# public/games/xiangqi/xqwlight/ — XQWLight（象棋小巫师）经典引擎
 
 本目录下的三个文件是**上游原样搬运**的第三方程序（未做任何修改，仅从 GBK 转为 UTF-8）：
 

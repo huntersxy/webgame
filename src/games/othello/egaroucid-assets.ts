@@ -1,7 +1,7 @@
 /* ────────────────────────────────────────────────────────────
  *  othello/egaroucid-assets.ts — Egaroucid 资源的版本号、URL 与预取
  *
- *  与 gomoku/rapfi-assets.ts 同样的纪律：只要改了 public/egaroucid/ 下任何
+ *  与 gomoku/rapfi-assets.ts 同样的纪律：只要改了 public/games/othello/egaroucid/ 下任何
  *  文件，必须递增 EGAROUCID_ASSET_VERSION。线上该目录是长期缓存（immutable），
  *  不换版本号老访客会一直用旧引擎。
  *
@@ -9,13 +9,14 @@
  *  映射难度档位，而不必把引擎客户端（只在 AI Worker 里用）拖进主包。
  * ──────────────────────────────────────────────────────────── */
 
-/** 资源修订号：改了 public/egaroucid/ 才递增。 */
+import { publicAssetUrl } from '../../shared/assets/url';
+
+/** 资源修订号：改了 public/games/othello/egaroucid/ 才递增。 */
 export const EGAROUCID_ASSET_VERSION = 'a1';
 
 /** 引擎资源 URL（engine-worker.js 内部用相对路径取 egar.js / egar.wasm）。 */
 export function egaroucidAssetUrl(file: string): string {
-  const base = (import.meta.env?.BASE_URL) || '/';
-  return `${base}egaroucid/${file}?v=${EGAROUCID_ASSET_VERSION}`;
+  return publicAssetUrl(`games/othello/egaroucid/${file}?v=${EGAROUCID_ASSET_VERSION}`);
 }
 
 /**

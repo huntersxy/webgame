@@ -18,7 +18,7 @@
 - 牌值编码沿用上游：`3..10,J,Q,K,A = 3..14`，`2 = 17`，`小王 = 20`，`大王 = 30`
 - 特征编码（`x` 约定 54×N 分段拼接 + `z` 最近 15 手重塑为 5×162）逐段对齐
   `douzero/env/env.py`；走法生成与牌型判定对齐 `move_generator.py` /
-  `move_detector.py` / `move_selector.py`，由 `src/ddz/rules.ts` 移植
+  `move_detector.py` / `move_selector.py`，由 `src/games/ddz/rules.ts` 移植
 - 模型文件未做任何修改，仅从 PyTorch 转出的 ONNX 原样取用
 
 ## 推理运行时（onnxruntime-web）
@@ -29,10 +29,6 @@
   - `ort-wasm-simd-threaded.mjs`（24,381 B）—— glue 模块（二进制的加载壳）
 - 用途：在 Web Worker 内以前向推理执行上述 ONNX 模型；单线程模式运行
   （网络规模极小，多线程无收益，且不依赖 SharedArrayBuffer）
-- 部署方式：两个文件都由 `src/ai/ddz-worker.ts` 以 `?url` 导入进 Vite 资源
-  管线——构建后落在 `dist/assets/`（文件名带 hash），运行时通过
-  `env.wasm.wasmPaths = { mjs, wasm }` 对象形式分别指向。
-  若直接放在 `public/` 下，Vite dev 模式的转换中间件会拒绝把它们作为
-  ES 模块导入（glue 必须是可导入的模块，不只是可下载的字节）。
-  运行时缓存策略与引擎目录一致：CacheFirst、一年有效（按
-  `/assets/ort-wasm-simd-threaded` 前缀匹配，见 vite.config.ts）。
+- 部署方式：构建脚本将运行时同步到 `public/runtimes/onnx/`。加载模块以 `.js` 后缀发布，
+  二进制保留 `.wasm` 后缀。`src/games/ddz/worker.ts` 在创建推理会话前设置
+  `env.wasm.wasmPaths`；这两个文件与模型都在首次使用时进入 PWA 运行时缓存。

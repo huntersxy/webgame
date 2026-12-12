@@ -1,4 +1,4 @@
-# public/go/ — 围棋神经网络资源与许可
+# public/games/go/ — 围棋神经网络资源与许可
 
 ## 权重文件
 
@@ -33,10 +33,10 @@ SOFTWARE.
 
 许可原文：<https://katagotraining.org/network_license/>
 
-## tfjs/ 目录
+## public/runtimes/tfjs/ 目录
 
 TensorFlow.js WASM 后端所需的三个 `.wasm` 文件，由
-`scripts/copy-tfjs-wasm.mjs` 从 `node_modules/@tensorflow/tfjs-backend-wasm/dist/`
+`scripts/build/copy-tfjs-wasm.mts` 从 `node_modules/@tensorflow/tfjs-backend-wasm/dist/`
 复制而来（Apache-2.0，见 <https://github.com/tensorflow/tfjs>）。
 只有当 WebGPU 与 WebGL 都不可用时才会去取它们。
 

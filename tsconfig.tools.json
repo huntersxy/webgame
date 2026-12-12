@@ -7,5 +7,5 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["vite.config.ts", "scripts/build/**/*.ts", "scripts/build/**/*.mts"]
+  "include": ["vite.config.ts", "scripts/**/*.ts", "scripts/**/*.mts"]
 }

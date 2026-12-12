@@ -4,7 +4,7 @@
  *  与象棋神经网络引擎（src/games/xiangqi/neural/）的角色相同（把「一个外部引擎」接成本项目的
  *  SearchResult），但内部完全不同：
  *
- *   · XQWLight 是**纯 JS**，由 public/xqwlight/engine-worker.js 这个
+ *   · XQWLight 是**纯 JS**，由 public/games/xiangqi/xqwlight/engine-worker.js 这个
  *     classic worker 用 importScripts 加载（GPL 代码不进主包）。
  *   · 它不需要阻塞式 stdin，也不需要 SharedArrayBuffer/COOP-COEP：
  *     一问一答（fromFen → searchMain）就能拿到着法。
@@ -22,7 +22,7 @@ import { boardToFen, uciToXqMove } from './fen';
 import { legalMoves } from './rules';
 import { WorkerEngine, type EngineMessage } from '../../shared/core/worker-engine';
 
-/** 资源修订号：改了 public/xqwlight/ 下任何文件才递增 */
+/** 资源修订号：改了 public/games/xiangqi/xqwlight/ 下任何文件才递增 */
 export const XQWLIGHT_ASSET_VERSION = 'a1';
 
 /** 难度档：depth 是迭代加深的上限，millis 是真正的时限（引擎自己控时）。
@@ -49,7 +49,7 @@ export class XqWLightEngine extends WorkerEngine<BestMoveReply, XqEngineMsg> {
 
   protected workerUrl(): string {
     const base = import.meta.env.BASE_URL || '/';
-    return new URL(`${base}xqwlight/engine-worker.js?v=${XQWLIGHT_ASSET_VERSION}`, self.location.href).href;
+    return new URL(`${base}games/xiangqi/xqwlight/engine-worker.js?v=${XQWLIGHT_ASSET_VERSION}`, self.location.href).href;
   }
 
   protected initMessage(): { message: unknown } {

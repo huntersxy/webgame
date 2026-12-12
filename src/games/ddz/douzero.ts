@@ -1,5 +1,5 @@
 /* ───────────────────────────────────────────────────────────────
- *  src/ddz/douzero.ts — DouZero WP 推理桥（主线程侧）
+ *  src/games/ddz/douzero.ts — DouZero WP 推理桥（主线程侧）
  *
  *  AI = DouZero WP（ICML 2021 官方开源斗地主 AI）的三个 ONNX 网络：
  *    · landlord.onnx      地主视角 Q 网络（x 维 373）
@@ -12,6 +12,7 @@
  *  AI 先用内置启发式兜底，加载后自动切换——与围棋 KataGo 同款体验。
  * ─────────────────────────────────────────────────────────────── */
 
+import { publicAssetUrl } from '../../shared/assets/url';
 import type { DdzState } from './game';
 
 /** 模型资产版本：升级模型文件时改它，让浏览器重新下载 */
@@ -29,7 +30,7 @@ export const DDZ_TOTAL_BYTES =
 export type DdzRole = 'landlord' | 'landlord_up' | 'landlord_down';
 
 function modelUrl(role: DdzRole): string {
-  return `/ddz/models/${role}.onnx?v=${DDZ_ASSET_VERSION}`;
+  return publicAssetUrl(`games/ddz/models/${role}.onnx?v=${DDZ_ASSET_VERSION}`);
 }
 
 /** Worker → 主线程消息 */

@@ -1,5 +1,5 @@
 /* ────────────────────────────────────────────────────────────
- *  scripts/smoke/othello-smoke.mjs — 黑白棋浏览器冒烟
+ *  scripts/smoke/othello-smoke.mts — 黑白棋浏览器冒烟
  *
  *  零依赖：直接起 headless Edge，用 CDP（Node 22 内置 WebSocket）驱动页面，
  *  进入 #/othello 后依次验证：
@@ -9,111 +9,56 @@
  *    4. 悔棋能还原到人类回合、子数回到落子前
  *    5. 全程无控制台错误 / 页面异常
  *
- *  用法：node scripts/smoke/othello-smoke.mjs [url]（默认 http://localhost:5173）
+ *  用法：node --experimental-strip-types scripts/smoke/othello-smoke.mts [url]（默认 http://localhost:5173）
  *  退出码 0 = 全部通过。
  * ──────────────────────────────────────────────────────────── */
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { openEdge } from '../lib/edge.mts';
 
-const URL_ = process.argv[2] || 'http://localhost:5173';
-const EDGE = process.env.EDGE_BIN || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const PORT = 9333;
+const base = process.argv[2] || 'http://localhost:5173';
+const consoleErrors: string[] = [];
+const pageErrors: string[] = [];
 
-const profile = mkdtempSync(join(tmpdir(), 'oth-smoke-'));
-const edge = spawn(EDGE, [
-  '--headless=new',
-  `--remote-debugging-port=${PORT}`,
-  `--user-data-dir=${profile}`,
-  '--no-first-run',
-  '--disable-gpu',
-  '--window-size=1280,900',
-  'about:blank',
-], { stdio: 'ignore' });
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function getTarget() {
-  for (let i = 0; i < 60; i++) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/list`);
-      const list = await r.json();
-      const page = list.find((t) => t.type === 'page');
-      if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
-    } catch { /* 浏览器还没起来 */ }
-    await sleep(250);
-  }
-  throw new Error('无法连接 headless Edge 的 CDP 端口');
-}
-
-let ws;
-let nextId = 1;
-const pending = new Map();
-const consoleErrors = [];
-const pageErrors = [];
-
-function send(method, params = {}) {
-  const id = nextId++;
-  ws.send(JSON.stringify({ id, method, params }));
-  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-}
-
-async function evaluate(expression) {
-  const res = await send('Runtime.evaluate', {
-    expression,
-    returnByValue: true,
-    awaitPromise: true,
-  });
-  if (res.exceptionDetails) {
-    throw new Error(`页面执行异常: ${res.exceptionDetails.exception?.description || res.exceptionDetails.text}`);
-  }
-  return res.result?.value;
-}
-
-const checks = [];
-function check(name, ok, extra = '') {
-  checks.push({ name, ok, extra });
+const checks: Array<{ name: string; ok: boolean }> = [];
+function check(name: string, ok: boolean, extra = '') {
+  checks.push({ name, ok });
   console.log(`${ok ? '  ok ' : 'FAIL '} ${name}${extra && !ok ? `  ${extra}` : ''}`);
 }
 
-const main = async () => {
-  const wsUrl = await getTarget();
-  ws = new WebSocket(wsUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result);
-      return;
-    }
-    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-      consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description ?? '').join(' '));
-    }
-    if (msg.method === 'Runtime.exceptionThrown') {
-      pageErrors.push(msg.params.exceptionDetails?.exception?.description || msg.params.exceptionDetails?.text || 'unknown');
-    }
-  };
+const browser = await openEdge('about:blank', { flags: ['--disable-gpu', '--window-size=1280,900'], timeout: 15_000 });
+const { evaluate, rpc: send } = browser;
+try {
+  browser.on('Runtime.consoleAPICalled', ({ type, args }) => {
+    if (type === 'error') consoleErrors.push(args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
+  });
+  browser.on('Runtime.exceptionThrown', ({ exceptionDetails }) => {
+    pageErrors.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
+  });
 
   await send('Runtime.enable');
   await send('Page.enable');
-  await send('Page.navigate', { url: `${URL_}/#/othello` });
+  await send('Page.navigate', { url: `${base}/#/othello` });
   await sleep(2500);
   // 默认引擎是 Egaroucid（1.4MB wasm + 初始化），等它就绪，最多 60 秒
-  let engineReady = null;
+  let engineReady: boolean | null = null;
   for (let i = 0; i < 60; i++) {
-    engineReady = await evaluate('(() => { const c = window.othelloCtrl; return c ? c._egarReady : null; })()');
+    engineReady = await evaluate<boolean | null>('(() => { const c = window.othelloCtrl; return c ? c._egarReady : null; })()');
     if (engineReady !== null) break;
     await sleep(1000);
   }
   check('Egaroucid 引擎就绪', engineReady === true, String(engineReady));
 
   // 1) 视图与开局
-  const boot = await evaluate(`(() => {
+  const boot = await evaluate<{
+    visible: boolean;
+    hasCtrl: boolean;
+    canvas: boolean;
+    turn: string;
+    counts: { b: number; w: number };
+    black?: string;
+    white?: string;
+  }>(`(() => {
     const view = document.getElementById('view-othello');
     const ctrl = window.othelloCtrl;
     const board = ctrl ? Array.from(ctrl.board ?? []) : [];
@@ -135,7 +80,13 @@ const main = async () => {
   check('顶栏轮到黑方', /黑方/.test(boot.turn), boot.turn);
 
   // 2) 人类落子（取一个合法点），验证翻子数与总子数
-  const human = await evaluate(`(async () => {
+  const human = await evaluate<{
+    legalCount: number;
+    ok: boolean;
+    flipped: number;
+    placedIsSet: boolean;
+    flippedNowOwn: boolean;
+  }>(`(async () => {
     const ctrl = window.othelloCtrl;
     const legal = ctrl.legalIdx();
     const before = ctrl.board.reduce((a, v) => a + (v ? 1 : 0), 0);
@@ -161,7 +112,7 @@ const main = async () => {
 
   // 2.5) 像素级校验：渲染器把「黑子/白子」画在了对应坐标上
   //      （防止再出现「引擎答案正确、界面画到镜像格」这类问题）
-  const pix = await evaluate(`(() => {
+  const pix = await evaluate<{ d4: [number, string]; e4: [number, string] }>(`(() => {
     const c = document.getElementById('othello-canvas');
     const ctx = c.getContext('2d');
     const PAD = 40, GAP = (620 - 80) / 8;
@@ -179,13 +130,13 @@ const main = async () => {
       cornerEmpty: isBlack(empty) || isWhite(empty) ? 'disc' : 'empty',
     };
   })()`);
-  const colorOk = (v) => (v[0] === 1 ? v[1] === 'black' : v[0] === 2 ? v[1] === 'white' : true);
+  const colorOk = (v: [number, string]) => (v[0] === 1 ? v[1] === 'black' : v[0] === 2 ? v[1] === 'white' : true);
   check('像素校验：d4 白子画在白格', colorOk(pix.d4), JSON.stringify(pix.d4));
   check('像素校验：e4 黑子画在黑格', colorOk(pix.e4), JSON.stringify(pix.e4));
 
   // 3) 等 AI 应手（普通档预算 400ms，给足余量）
   await sleep(6000);
-  const ai = await evaluate(`(() => {
+  const ai = await evaluate<{ thinking: boolean; total: number; overlayHidden: boolean; log: string }>(`(() => {
     const ctrl = window.othelloCtrl;
     const total = ctrl.board.reduce((a, v) => a + (v ? 1 : 0), 0);
     return {
@@ -202,7 +153,7 @@ const main = async () => {
   check('思考日志记录了 depth/节点', /depth/.test(ai.log), ai.log.slice(0, 120));
 
   // 4) 悔棋
-  const undo = await evaluate(`(() => {
+  const undo = await evaluate<{ total: number; turn: number; human: number }>(`(() => {
     const ctrl = window.othelloCtrl;
     ctrl.undo();
     const total = ctrl.board.reduce((a, v) => a + (v ? 1 : 0), 0);
@@ -212,7 +163,7 @@ const main = async () => {
   check('悔棋后子数减少', undo.total < ai.total, `${undo.total} vs ${ai.total}`);
 
   // 5) 请神上身（一次 hint 请求）
-  const god = await evaluate(`(async () => {
+  const god = await evaluate<{ has: boolean }>(`(async () => {
     const ctrl = window.othelloCtrl;
     ctrl.toggleGod();
     await new Promise((r) => setTimeout(r, 6000));
@@ -224,21 +175,15 @@ const main = async () => {
   check('请神上身能算出最佳点', god.has === true, JSON.stringify(god));
 
   await send('Page.navigate', { url: 'about:blank' });
-  ws.close();
-  edge.kill();
-  await sleep(300);
-  try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows 偶发占用 */ }
-
   check('无控制台错误', consoleErrors.length === 0, consoleErrors.join(' | '));
   check('无页面异常', pageErrors.length === 0, pageErrors.join(' | '));
 
   const failed = checks.filter((c) => !c.ok);
   console.log(`\n${failed.length === 0 ? '✅' : '❌'} 黑白棋冒烟：${checks.length - failed.length}/${checks.length} 通过`);
-  process.exit(failed.length ? 1 : 0);
-};
-
-main().catch((err) => {
-  console.error('冒烟脚本异常：', err);
-  try { edge.kill(); } catch { /* ignore */ }
-  process.exit(1);
-});
+  process.exitCode = failed.length ? 1 : 0;
+} catch (error) {
+  console.error('冒烟脚本异常：', error);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

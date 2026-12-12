@@ -92,7 +92,7 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 **神经网络（默认）**
 
-- 权重 `public/xqnn/chess_model.onnx`，8.7MB；AlphaZero 风格 ResNet（128 滤波器 × 6 残差块，策略 + 价值双头），上游 [yingwang/chinese_chess](https://github.com/yingwang/chinese_chess)（MIT）
+- 权重 `public/games/xiangqi/models/chess_model.onnx`，8.7MB；AlphaZero 风格 ResNet（128 滤波器 × 6 残差块，策略 + 价值双头），上游 [yingwang/chinese_chess](https://github.com/yingwang/chinese_chess)（MIT）
 - 不引入 ONNX Runtime：改用项目内的 TensorFlow.js 复刻前向，ONNX 由自写的极简 protobuf 解析器读取
 - 与 onnxruntime 对拍 7 个局面：策略 logits 最大偏差 1.1e-5，价值最大偏差 8.9e-7，top-8 着法一致
 - 融合方式为「α-β 负责战术，网络提供先验」：策略 logit 作为根着法先验，价值头作小幅修正，修正幅度按难度设限（恶魔 / 困难 ±8 / ±25，普通 / 简单 ±140 / ±300），高难度档不会因网络判断而放弃战术上更好的着法
@@ -133,30 +133,30 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 ### 斗地主
 
-- **规则引擎**：`src/ddz/rules.ts` 移植自 [DouZero](https://github.com/kwai/DouZero)（Apache-2.0）的走法生成与牌型判定（`move_generator.py` / `move_detector.py` / `move_selector.py`），覆盖全部 15 类牌型（单、对、三、三带一/二、顺子、连对、飞机及其带牌、四带二/两对、炸弹、王炸），压牌过滤与官方一致
+- **规则引擎**：`src/games/ddz/rules.ts` 移植自 [DouZero](https://github.com/kwai/DouZero)（Apache-2.0）的走法生成与牌型判定（`move_generator.py` / `move_detector.py` / `move_selector.py`），覆盖全部 15 类牌型（单、对、三、三带一/二、顺子、连对、飞机及其带牌、四带二/两对、炸弹、王炸），压牌过滤与官方一致
 - **AI**：DouZero WP（ICML 2021 开源斗地主模型）的三个角色 Q 网络——`landlord.onnx`（373 维输入）、`landlord_up.onnx` / `landlord_down.onnx`（484 维输入），各约 6MB（均 <10MB），随站点分发
-- **编码**：`src/ddz/encoder.ts` 对齐官方 `env.py` 的 `get_obs` 系列——`x` 为角色相关特征拼接，`z` 为最近 15 手历史重塑为 5×162 喂 LSTM；牌值沿用上游编码（`2=17`、`小王=20`、`大王=30`）
+- **编码**：`src/games/ddz/encoder.ts` 对齐官方 `env.py` 的 `get_obs` 系列——`x` 为角色相关特征拼接，`z` 为最近 15 手历史重塑为 5×162 喂 LSTM；牌值沿用上游编码（`2=17`、`小王=20`、`大王=30`）
 - **推理**：模型在独立 Web Worker 内由 onnxruntime-web（WASM 后端，单线程）前向，主线程只做预取与转发；argmax Q 选走法
 - **兜底**：模型加载完成前由内置牌理启发式应战（跟最小、不拆炸弹、对手将走完才交炸弹）；叫分走手牌强度评分表（大王 4 + 小王 3 + 火箭 4 + 炸弹 8 + 2×3 + A×1，≥18 叫 3 分）
 - **计分**：底分（叫分值）× 倍数（每次炸弹翻倍，春天/反春再 ×2），地主 ±2 份、农民各 ±1 份
 
-牌桌美术全部由 `scripts/assets/gen-ddz-art.py` 生成，输出到 `public/ddz/`：
+牌桌美术全部由 `scripts/assets/gen-ddz-art.py` 生成，输出到 `public/games/ddz/`：
 
 - **牌面**：Wikimedia Commons 的公有领域牌面矢量图「English pattern playing cards deck」按 13×4 网格拆成 52 张，与程序化绘制的两张王一起拼成雪碧图 `cards.png`（8 列网格，每格 128×192）
 - **UI 元件**：桌布（`felt.jpg`）、木质外框（`frame.png`）、牌背、头像、头像框、地主帽、按钮底、徽章、筹码，由 Pillow 程序化绘制
 - **重跑**：`python scripts/assets/gen-ddz-art.py`，需要 Pillow 与本机的 Chrome / Edge（用于光栅化矢量牌面，可用 `CHROME_BIN` 指定路径）
 
-牌桌 BGM 为 `public/ddz/bgm/ddz-theme.mp3`（经典斗地主配乐），默认关闭，由面板的「音乐」开关控制；与牌面同属 `/ddz/` 目录，走 Service Worker 的运行时缓存。
+牌桌 BGM 为 `public/games/ddz/bgm/ddz-theme.mp3`（经典斗地主配乐），默认关闭，由面板的「音乐」开关控制；与牌面同属 `/games/ddz/` 目录，走 Service Worker 的运行时缓存。
 
 ### 龙卷风牧场
 
 这一页运行的是原作 Flash 小游戏《龙卷风牧场》本体，不是重制版。游戏以原始 SWF 文件随站点分发，由 [Ruffle](https://ruffle.rs) 在浏览器内解释执行——访客不需要安装 Flash 插件，也不需要访问任何第三方站点。
 
-- **播放器**：Ruffle 编译为 WebAssembly，运行时（`ruffle.js` + 带内容哈希的 SIMD core 分块与 `.wasm`）由 `scripts/build/copy-ruffle.mts` 从 npm 包同步到 `public/ruffle/`。`ruffle.js` 在运行时按哈希名 `fetch` 这些文件，打包器看不见这些引用，因此必须原样放在 `public/` 下
+- **播放器**：Ruffle 编译为 WebAssembly，运行时（`ruffle.js` + 带内容哈希的 SIMD core 分块与 `.wasm`）由 `scripts/build/copy-ruffle.mts` 从 npm 包同步到 `public/runtimes/ruffle/`。`ruffle.js` 在运行时按哈希名 `fetch` 这些文件，打包器看不见这些引用，因此必须原样放在 `public/` 下
 - **内核选择**：只分发 SIMD 内核（不再拷贝约 23MB 的 vanilla 兜底）。Ruffle 启动时探测 bulk-memory / reference-types / trunc_sat / sign-ext / SIMD，现代浏览器全部原生支持；探测不过的极老环境会明确报错，不会静默播放失败，也不影响其余游戏
 - **加载时机**：脚本在进入本页时才注入，不影响首屏与其余游戏；内核与游戏本体走 Service Worker 的运行时 `CacheFirst`，首次进入后即落盘，之后断网也能玩
 - **外链拦截**：游戏内有指向原站点的链接，统一配置为 `openUrlMode: "deny"`，点击不会把访客带离本站
-- **浏览器冒烟**：`npm run test:tornado:smoke` 用 headless Edge 打开真实页面，确认播放器挂载、画面有实际内容、点击能推进游戏，且 `ruffle.js` / `.wasm` / `.swf` 全部来自本站。像素判定走截图解码（`scripts/smoke/png.mjs`）——Ruffle 的画布是 WebGL2 且未开 `preserveDrawingBuffer`，在页面里 `drawImage` 读回来恒为全透明
+- **浏览器冒烟**：`npm run test:tornado:smoke` 用 headless Edge 打开真实页面，确认播放器挂载、画面有实际内容、点击能推进游戏，且 `ruffle.js` / `.wasm` / `.swf` 全部来自本站。像素判定走截图解码（`scripts/smoke/png.mts`）——Ruffle 的画布是 WebGL2 且未开 `preserveDrawingBuffer`，在页面里 `drawImage` 读回来恒为全透明
 
 ## 部署
 
@@ -187,14 +187,26 @@ webgame/
 │       ├── core/          棋类公共类型、搜索工具和外部引擎客户端
 │       ├── ui/            通用棋盘样式、音频、计分、日志及 DOM 工具
 │       └── assets/        共用头像与配乐
-├── public/                按原路径分发的模型、WASM、播放器和游戏素材
+├── public/
+│   ├── app/icons/         PWA 安装图标与 Apple Touch 图标
+│   ├── games/             按游戏收纳引擎、模型和素材
+│   │   ├── gomoku/rapfi/  五子棋 Rapfi 引擎与权重
+│   │   ├── go/            围棋 KataGo 权重
+│   │   ├── xiangqi/       象棋权重与 XQWLight 引擎
+│   │   ├── othello/       黑白棋 Egaroucid 引擎
+│   │   ├── ddz/           斗地主素材与角色模型
+│   │   └── tornado-ranch/ 保留原有 SWF 路径，兼容玩家存档
+│   └── runtimes/          TensorFlow.js、ONNX Runtime 与 Ruffle
 └── scripts/
     ├── build/            TypeScript 构建工具、页面拼接与运行时文件同步
-    ├── smoke/            Edge 无头浏览器冒烟脚本
-    ├── bench/            黑白棋基准
+    ├── lib/              Edge 调试连接与本地静态预览
+    ├── smoke/            TypeScript 浏览器冒烟与截图检查
+    ├── bench/            黑白棋基准（npm run bench）
     ├── assets/           PWA 图标和斗地主美术生成
     └── tornado/          Flash 存档诊断和补丁工具
 ```
+
+`public/` 下的路径会原样进入 `dist/`。游戏和运行时资源按需进入缓存，图标随 PWA 外壳预缓存。龙卷风的截图和存档诊断报告写入系统临时目录，命令行会打印完整路径。
 
 ## 开发约定
 
@@ -219,10 +231,10 @@ webgame/
 | --- | --- | --- |
 | [Rapfi](https://github.com/dhbloo/rapfi) | GPL-3.0 | 五子棋 WASM 引擎与 NNUE 权重，作为独立资源分发 |
 | [XQWLight](https://github.com/xqbase/xqwlight) | GPL-2.0+ | 象棋经典引擎，由独立 worker 加载 |
-| [KataGo 神经网络](https://katagotraining.org/network_license/) | KataGo Neural Network License | 围棋权重，声明见 `public/go/NOTICE.md` |
+| [KataGo 神经网络](https://katagotraining.org/network_license/) | KataGo Neural Network License | 围棋权重，声明见 `public/games/go/NOTICE.md` |
 | [yingwang/chinese_chess](https://github.com/yingwang/chinese_chess) | MIT | 象棋神经网络权重 |
 | [TensorFlow.js](https://github.com/tensorflow/tfjs) | Apache-2.0 | 推理运行时 |
-| [Ruffle](https://github.com/ruffle-rs/ruffle) | MIT / Apache-2.0 | Flash 播放器运行时（`public/ruffle/`，附两份许可原文） |
+| [Ruffle](https://github.com/ruffle-rs/ruffle) | MIT / Apache-2.0 | Flash 播放器运行时（`public/runtimes/ruffle/`，附两份许可原文） |
 | [English pattern playing cards deck](https://commons.wikimedia.org/wiki/File:English_pattern_playing_cards_deck.svg) | 公有领域 | 斗地主牌面矢量图，由 `scripts/assets/gen-ddz-art.py` 切分并光栅化 |
 
 其余美术资源（斗地主牌桌、按钮、头像、头衔牌等）均由 `scripts/assets/gen-ddz-art.py` 程序化生成，不含第三方素材。

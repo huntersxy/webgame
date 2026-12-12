@@ -1,4 +1,4 @@
-/* 黑白棋 AI 实力测量（一次性基准脚本，跑法：node .tmp/bench.mjs 由 esbuild 打包后执行）
+/* 黑白棋 AI 实力测量（npm run bench -- othello）
  *
  * 做三件事：
  *   1. 各难度档自对弈赛（固定开局 + 交替先手），统计胜率

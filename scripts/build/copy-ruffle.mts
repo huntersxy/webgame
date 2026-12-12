@@ -1,7 +1,7 @@
 /* ────────────────────────────────────────────────────────────
  *  scripts/build/copy-ruffle.mts
  *
- *  把 @ruffle-rs/ruffle（自托管版 Flash 播放器）的运行时复制到 public/ruffle/。
+ *  把 @ruffle-rs/ruffle（自托管版 Flash 播放器）的运行时复制到 public/runtimes/ruffle/。
  *
  *  为什么不走 Vite 的资源管线：ruffle.js 在运行时用 fetch 去取带内容哈希的
  *  core 分块与 .wasm，路径由脚本自身的 URL 推导，bundler 看不见这些引用，
@@ -18,7 +18,7 @@
  *  模块号再对应到文件名，ruffle 升版（哈希变）自动跟随。解析不出来就退回
  *  全量拷贝（等于改前的行为）并告警，绝不让构建因此失败。
  *
- *  用法：node --experimental-strip-types scripts/build/copy-ruffle.mts（predev / prebuild 自动执行）
+ *  用法：npm run sync:runtime / prebuild 自动执行）
  * ──────────────────────────────────────────────────────────── */
 
 import fs from 'node:fs/promises';
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const srcDir = path.join(projectRoot, 'node_modules', '@ruffle-rs', 'ruffle');
-const outDir = path.join(projectRoot, 'public', 'ruffle');
+const outDir = path.join(projectRoot, 'public', 'runtimes', 'ruffle');
 
 /** 必拷的入口文件 */
 const REQUIRED = ['ruffle.js'];
@@ -71,7 +71,7 @@ function parseSimdPair(ruffleSrc: string) {
   return { core: `core.ruffle.${coreHash}.js`, wasm: wasmFile[1] };
 }
 
-async function main() {
+export async function copyRuffle() {
   await fs.mkdir(outDir, { recursive: true });
 
   const entries = await fs.readdir(srcDir).catch(() => null);
@@ -130,7 +130,7 @@ async function main() {
   }
 
   // 清掉上一次拷贝遗留、这次不再需要的文件：旧版本的 vanilla 兜底 wasm、
-  // 升级 ruffle 后换了哈希的旧 core 分块，否则会在 public/ruffle/ 里越积越多。
+  // 升级 ruffle 后换了哈希的旧 core 分块，否则会在 public/runtimes/ruffle/ 里越积越多。
   let pruned = 0;
   for (const f of await fs.readdir(outDir)) {
     if (!wanted.includes(f) && OPTIONAL.some((re) => re.test(f))) {
@@ -142,5 +142,3 @@ async function main() {
 
   console.log(`[copy-ruffle] 完成：${copied} 个复制，${skipped} 个已是最新，${pruned} 个遗留已清理`);
 }
-
-await main();

@@ -14,7 +14,7 @@
     · Pillow        —— 切图、拼图、绘制 UI 元件
     · Chrome / Edge —— 把牌面矢量图光栅化（headless 截图，不需要额外的图形库）
 
-产物全部写进 public/ddz/：
+产物全部写进 public/games/ddz/：
     cards.png        54 张牌面雪碧图（含大小王）
     cards.json       每张牌在雪碧图中的格子坐标
     felt.jpg         桌布
@@ -38,9 +38,9 @@ from urllib.request import ProxyHandler, Request, build_opener
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-OUT_DIR = os.path.join(ROOT, 'public', 'ddz')
+OUT_DIR = os.path.join(ROOT, 'public', 'games', 'ddz')
 UI_DIR = os.path.join(OUT_DIR, 'ui')
-WORK_DIR = os.path.join(ROOT, '.tmp', 'ddz-art')
+WORK_DIR = os.path.join(tempfile.gettempdir(), 'webgame-ddz-art')
 
 # ── 牌面源文件 ──
 # Wikimedia Commons「English pattern playing cards deck」（Dmitry Fomin，公有领域）。
@@ -470,7 +470,7 @@ def main() -> None:
     log(f'使用浏览器：{browser}')
     build_sheet(browser)
     build_ui()
-    log('全部完成 → public/ddz/')
+    log('全部完成 → public/games/ddz/')
 
 
 if __name__ == '__main__':

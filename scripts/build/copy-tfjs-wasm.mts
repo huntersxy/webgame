@@ -1,10 +1,10 @@
 /* ────────────────────────────────────────────────────────────
  *  scripts/build/copy-tfjs-wasm.mts
  *
- *  把 @tensorflow/tfjs-backend-wasm 的三个 .wasm 复制到 public/go/tfjs/。
+ *  把 @tensorflow/tfjs-backend-wasm 的三个 .wasm 复制到 public/runtimes/tfjs/。
  *  它们是「WebGPU 与 WebGL 都不可用」时的第三级后端，由 predev / prebuild 自动同步。
  *
- *  用法：node --experimental-strip-types scripts/build/copy-tfjs-wasm.mts
+ *  用法：npm run sync:runtime
  * ──────────────────────────────────────────────────────────── */
 
 import type { Dirent } from 'node:fs';
@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const srcDir = path.join(projectRoot, 'node_modules', '@tensorflow', 'tfjs-backend-wasm', 'dist');
-const outDir = path.join(projectRoot, 'public', 'go', 'tfjs');
+const outDir = path.join(projectRoot, 'public', 'runtimes', 'tfjs');
 
-async function main() {
+export async function copyTfjsWasm() {
   let entries: Dirent[];
   try {
     entries = await fs.readdir(srcDir, { withFileTypes: true });
@@ -43,8 +43,3 @@ async function main() {
   }
   console.log(`[copy-tfjs-wasm] 完成：${wasmFiles.length} 个文件，实际更新 ${copied} 个`);
 }
-
-main().catch((err) => {
-  console.error('[copy-tfjs-wasm] 失败：', err);
-  process.exitCode = 1;
-});

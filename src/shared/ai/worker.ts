@@ -31,11 +31,11 @@ const xqnn = new XqnnEngine();
 /** 象棋神经网络搜索串行化：并发请求（AI 落子与「请神」）绝不交错 */
 let xqnnChain: Promise<unknown> = Promise.resolve();
 
-/** XQWLight（象棋小巫师）经典引擎：public/xqwlight/ 下的 GPL 代码由独立
+/** XQWLight（象棋小巫师）经典引擎：public/games/xiangqi/xqwlight/ 下的 GPL 代码由独立
  *  classic worker 加载，见 xiangqi/xqwlight.ts。不可用时回退内置 JS 引擎。 */
 const xqwlight = new XqWLightEngine();
 
-/** 黑白棋可选引擎：Egaroucid（GPL-3.0）跑在 public/egaroucid/engine-worker.js
+/** 黑白棋可选引擎：Egaroucid（GPL-3.0）跑在 public/games/othello/egaroucid/engine-worker.js
  *  的独立 module worker 里，不会顶住本 worker 的其它搜索。 */
 const egar = new EgaroucidEngine();
 

@@ -1,5 +1,5 @@
 /* ───────────────────────────────────────────────────────────────
- *  src/ddz/rules.ts — 斗地主走法引擎
+ *  src/games/ddz/rules.ts — 斗地主走法引擎
  *
  *  移植自 DouZero 官方实现（kwai/DouZero，Apache-2.0）的
  *  move_detector.py / move_generator.py / move_selector.py，

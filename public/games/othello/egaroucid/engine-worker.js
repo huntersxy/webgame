@@ -1,8 +1,8 @@
 /* ────────────────────────────────────────────────────────────
  *  engine-worker.js — 黑白棋可选引擎：Egaroucid（GPL-3.0）隔离 worker
  *
- *  形态与 public/rapfi/engine-worker.js、public/xqwlight/engine-worker.js 一致：
- *  上游 GPL 代码（egar.js / egar.wasm）原样放在 public/egaroucid/ 下，由这个
+ *  形态与 public/games/gomoku/rapfi/engine-worker.js、public/games/xiangqi/xqwlight/engine-worker.js 一致：
+ *  上游 GPL 代码（egar.js / egar.wasm）原样放在 public/games/othello/egaroucid/ 下，由这个
  *  独立 worker 加载，**不进本项目的 bundle**，避免 GPL 传染 MIT 主程序。
  *
  *  为什么必须是「模块 worker」：

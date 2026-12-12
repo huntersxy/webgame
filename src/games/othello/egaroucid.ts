@@ -1,7 +1,7 @@
 /* ────────────────────────────────────────────────────────────
  *  othello/egaroucid.ts — Egaroucid（GPL-3.0）引擎客户端
  *
- *  真身在 public/egaroucid/engine-worker.js 的独立 **module** worker 里，
+ *  真身在 public/games/othello/egaroucid/engine-worker.js 的独立 **module** worker 里，
  *  这里只负责发请求与合法性校验；worker 生命周期与超时兜底见
  *  core/worker-engine.ts。未就绪或出错时一律回落到内置 JS 引擎（调用方传进来的
  *  fallback）。
@@ -50,7 +50,7 @@ export class EgaroucidEngine extends WorkerEngine<Reply, EgarMsg> {
     const base = import.meta.env.BASE_URL || '/';
     // 必须是 **module** worker：egar.js 内部用 import.meta.url 找同目录的
     // egar.wasm（见 engine-worker.js 顶部说明）。
-    return new URL(`${base}egaroucid/engine-worker.js?v=${EGAROUCID_ASSET_VERSION}`, self.location.href).href;
+    return new URL(`${base}games/othello/egaroucid/engine-worker.js?v=${EGAROUCID_ASSET_VERSION}`, self.location.href).href;
   }
 
   protected initMessage(): { message: unknown } {

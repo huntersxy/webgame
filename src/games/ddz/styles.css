@@ -1,7 +1,7 @@
 /* ════════════════════════════════════════════════════════════
    斗地主 — 写实牌桌皮肤
    仅作用于 #view-ddz 内部，不影响其他棋类页面。
-   美术资源全部由 scripts/assets/gen-ddz-art.py 程序化生成（见 public/ddz/）。
+   美术资源全部由 scripts/assets/gen-ddz-art.py 程序化生成（见 public/games/ddz/）。
    ════════════════════════════════════════════════════════════ */
 
 #view-ddz {
@@ -24,7 +24,7 @@
 .ddz-thumb .ddz-fan {
   position: absolute; top: 24%; width: 62px; height: 94px;
   border: 2px solid #2a1c0c; border-radius: 7px; background: #fff;
-  background-image: url("/ddz/cards.png");
+  background-image: url("/games/ddz/cards.png");
   background-repeat: no-repeat; background-size: 819.2px 1075.2px;
   box-shadow: 2px 3px 6px rgba(0, 0, 0, .35);
 }
@@ -63,7 +63,7 @@
 /* 绒布底：图片本身带聚光与颗粒，再叠一层内阴影做出凹陷感 */
 .ddz-felt {
   position: absolute; inset: 0; z-index: 0;
-  background: url("/ddz/felt.jpg") center / cover no-repeat,
+  background: url("/games/ddz/felt.jpg") center / cover no-repeat,
               radial-gradient(ellipse at 50% 42%, #17805a, #06301f 78%);
 }
 .ddz-felt::after {
@@ -74,7 +74,7 @@
 /* 木质外框 PNG 叠加在绒布上 */
 .ddz-table::before {
   content: ''; position: absolute; inset: 0; z-index: 1;
-  background: url("/ddz/frame.png") center / 100% 100% no-repeat;
+  background: url("/games/ddz/frame.png") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 .ddz-table-inner { position: relative; z-index: 2; min-height: 488px; }
@@ -314,7 +314,7 @@
 }
 .ddz-back {
   width: 52px; height: 78px; border-radius: 6px;
-  background: url("/ddz/ui/card-back.png") center / 100% 100% no-repeat;
+  background: url("/games/ddz/ui/card-back.png") center / 100% 100% no-repeat;
   filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, .45));
 }
 .ddz-mini.just-played { animation: ddz-put .3s cubic-bezier(.25, 1.5, .5, 1); }
@@ -335,18 +335,18 @@
 .ddz-btn i { font-style: normal; font-size: 15px; }
 .ddz-btn-play {
   color: #4a2f04;
-  background: url("/ddz/ui/btn-play.png") center / 100% 100% no-repeat;
+  background: url("/games/ddz/ui/btn-play.png") center / 100% 100% no-repeat;
   border: 0; box-shadow: 0 5px 14px rgba(140, 96, 20, .5);
   padding: 18px 46px;
 }
 .ddz-btn-pass {
   color: #eef2f0;
-  background: url("/ddz/ui/btn-pass.png") center / 100% 100% no-repeat;
+  background: url("/games/ddz/ui/btn-pass.png") center / 100% 100% no-repeat;
   border: 0; padding: 16px 38px;
 }
 .ddz-btn-hint {
   color: #eef6ff;
-  background: url("/ddz/ui/btn-hint.png") center / 100% 100% no-repeat;
+  background: url("/games/ddz/ui/btn-hint.png") center / 100% 100% no-repeat;
   border: 0; padding: 16px 38px;
 }
 .ddz-btn:hover:not(:disabled) { filter: brightness(1.12) saturate(1.06); transform: translateY(-2px); }

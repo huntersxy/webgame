@@ -5,10 +5,11 @@
  *  两个电脑座位。AI 走 DouZero（Web Worker + onnxruntime-web），
  *  模型就绪前用内置牌理启发式顶班；叫分固定走启发式强度表。
  *
- *  牌面不再是 CSS 画的文字牌，而是 public/ddz/cards.png 雪碧图：
+ *  牌面不再是 CSS 画的文字牌，而是 public/games/ddz/cards.png 雪碧图：
  *  每张牌按 8 列网格定位，切图规则见 scripts/assets/gen-ddz-art.py。
  * ─────────────────────────────────────────────────────────────── */
 
+import { publicAssetUrl } from '../../shared/assets/url';
 import { setGlobalStatus } from '../../shared/ui/status';
 import type { AudioEngine } from '../../shared/ui/audio';
 import { appendLog } from '../../shared/ui/format';
@@ -473,7 +474,7 @@ export class DoudizhuController {
     const idx = this.sheetIndex(c);
     const col = idx % SHEET_COLS;
     const line = Math.floor(idx / SHEET_COLS);
-    el.style.backgroundImage = 'url("/ddz/cards.png")';
+    el.style.backgroundImage = `url("${publicAssetUrl('games/ddz/cards.png')}")`;
     el.style.backgroundRepeat = 'no-repeat';
     el.style.backgroundSize = `${SHEET_COLS * 100}% ${SHEET_ROWS * 100}%`;
     el.style.backgroundPosition = `${(col / (SHEET_COLS - 1)) * 100}% ${(line / (SHEET_ROWS - 1)) * 100}%`;
@@ -562,7 +563,7 @@ export class DoudizhuController {
       head?.querySelector('.ddz-crown')?.classList.toggle('hidden', !isLl);
       const ring = head?.querySelector<HTMLImageElement>('.ddz-avatar-ring');
       if (ring && !ring.src.includes(isLl ? 'ring-gold' : 'ring-wood')) {
-        ring.src = isLl ? '/ddz/ui/ring-gold.png' : '/ddz/ui/ring-wood.png';
+        ring.src = publicAssetUrl(`games/ddz/ui/ring-${isLl ? 'gold' : 'wood'}.png`);
       }
       // 轮到谁，谁的名牌发光
       const isTurn = (this.game.phase === 'bid' && this.game.bidTurn === seat) || (this.game.phase === 'play' && this.game.turn === seat);

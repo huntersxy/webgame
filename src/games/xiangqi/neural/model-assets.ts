@@ -4,11 +4,13 @@
  *  与 go/model-assets.ts 同一套路：主线程拿这个模块构造 URL 并在后台
  *  把权重拉下来，不必把 TF.js 推理代码拖进主包。
  *
- *  版本号纪律：换了 public/xqnn/ 下的 .onnx 必须把 XQNN_ASSET_VERSION
+ *  版本号纪律：换了 public/games/xiangqi/models/ 下的 .onnx 必须把 XQNN_ASSET_VERSION
  *  加一版——线上是 immutable 长缓存，不换号老访客永远拿不到新网络。
  * ──────────────────────────────────────────────────────────── */
 
-/** 资源修订号：改了 public/xqnn/ 下任何文件才递增 */
+import { publicAssetUrl } from '../../../shared/assets/url';
+
+/** 资源修订号：改了 public/games/xiangqi/models/ 下任何文件才递增 */
 export const XQNN_ASSET_VERSION = 'a1';
 
 /** 权重文件：yingwang/chinese_chess 的 AlphaZero 风格 ResNet（8.7MB） */
@@ -20,16 +22,14 @@ export const XQNN_MODEL_BYTES = 8_719_980;
 /** 界面展示名 */
 export const XQNN_MODEL_LABEL = '象棋神经网络 ResNet128×6';
 
-/** TF.js WASM 后端所需文件由 scripts/build/copy-tfjs-wasm.mts 统一放到 public/go/tfjs/（与围棋共用一份）。 */
+/** TF.js WASM 后端所需文件由 scripts/build/copy-tfjs-wasm.mts 统一放到 public/runtimes/tfjs/（与围棋共用一份）。 */
 export function xqnnWasmPathPrefix(): string {
-  const base = (import.meta.env?.BASE_URL) || '/';
-  return `${base}go/tfjs/`;
+  return publicAssetUrl(`runtimes/tfjs/`);
 }
 
 /** 权重 URL（带版本号，可长缓存） */
 export function xqnnModelUrl(): string {
-  const base = (import.meta.env?.BASE_URL) || '/';
-  return `${base}xqnn/${XQNN_MODEL_FILE}?v=${XQNN_ASSET_VERSION}`;
+  return publicAssetUrl(`games/xiangqi/models/${XQNN_MODEL_FILE}?v=${XQNN_ASSET_VERSION}`);
 }
 
 /** 下载权重（返回原始 .onnx 字节） */

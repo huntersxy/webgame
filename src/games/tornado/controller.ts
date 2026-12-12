@@ -6,7 +6,7 @@
  *  也不需要联网去第三方站点取资源。
  *
  *  运行时的装配方式：
- *    · Ruffle 的脚本与 .wasm 放在 public/ruffle/（见 scripts/build/copy-ruffle.mts）。
+ *    · Ruffle 的脚本与 .wasm 放在 public/runtimes/ruffle/（见 scripts/build/copy-ruffle.mts）。
  *      ruffle.js 在运行时按固定哈希名去 fetch 自己的 core 分块与 wasm，
  *      这些引用 bundler 看不见，所以必须原样放在 public/ 下。
  *    · 游戏本体是 public/games/tornado-ranch/game.swf（640×480、AS3）。
@@ -16,6 +16,7 @@
  *  卸载等于丢进度。Ruffle 实例常驻，切换标签页不会重开游戏。
  * ──────────────────────────────────────────────────────────── */
 
+import { publicAssetUrl } from '../../shared/assets/url';
 import { mustEl } from '../../shared/ui/dom';
 
 /** Ruffle 运行时的对外形态（只声明本模块用到的部分） */
@@ -45,9 +46,9 @@ declare global {
   }
 }
 
-const BASE = import.meta.env.BASE_URL || '/';
-const RUFFLE_DIR = `${BASE}ruffle/`;
-const GAME_SWF = `${BASE}games/tornado-ranch/game.swf`;
+const RUFFLE_DIR = publicAssetUrl('runtimes/ruffle/');
+// Ruffle 的 SharedObject 键包含 SWF 路径，保留已有玩家的存档。
+const GAME_SWF = publicAssetUrl('games/tornado-ranch/game.swf');
 
 /**
  * ── 让存档及时落盘 ──
