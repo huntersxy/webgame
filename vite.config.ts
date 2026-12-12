@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { constants as zlibConstants } from 'node:zlib';
@@ -40,33 +39,6 @@ const pwaIcons = [
 const NOT_WORTH_COMPRESSING = /\.(png|jpe?g|gif|webp|avif|ico|m4a|mp3|ogg|woff2?|data|onnx|br|gz|zst|map)$/i;
 
 /**
- * 构建标识，写进 Service Worker 的注册 URL（`/sw.js?v=<id>`）。
- *
- * 为什么光靠 `Cache-Control: no-cache` 还不够：现代浏览器在更新检查时确实会绕过
- * HTTP 缓存，但如果站点前面挂了 CDN / 反代，而它无视 Cache-Control 缓存了
- * `sw.js`，访客就会一直拿到旧脚本、永远卡在旧版本。把版本写进 URL 是唯一
- * 不依赖中间层配合的办法——版本一变 URL 就变，缓存键必然不同。
- *
- * 取 git 短 SHA 而不是时间戳：同一次提交重复构建得到同一个 id，构建可复现；
- * 本地有未提交改动时带 `-dirty` 后缀，免得改了 SW 相关代码却共用旧 URL。
- */
-function resolveBuildId(): string {
-  const fromCi = process.env.GITHUB_SHA || process.env.CI_COMMIT_SHA;
-  if (fromCi) return fromCi.slice(0, 8);
-  const git = (args: string[]): string =>
-    execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-  try {
-    const sha = git(['rev-parse', '--short=8', 'HEAD']);
-    return git(['status', '--porcelain']).length > 0 ? `${sha}-dirty` : sha;
-  } catch {
-    // 不在 git 仓库里（如源码包解压后构建）时退化为时间戳
-    return Date.now().toString(36);
-  }
-}
-
-const BUILD_ID = resolveBuildId();
-
-/**
  * 剔除 onnxruntime 打包时自动产出的 ort-wasm 兜底拷贝（约 20MB 部署体积）。
  *
  * ddz-worker 在 configureEnv() 里已把 wasmPaths 固定指向 /runtimes/onnx/（public/ 下由
@@ -102,10 +74,6 @@ function dropInertOrtWasm(): Plugin {
 }
 
 export default defineConfig({
-  // 供 src/app/pwa.ts 拼 Service Worker 的版本化 URL
-  define: {
-    __BUILD_ID__: JSON.stringify(BUILD_ID),
-  },
   build: {
     target: 'es2022',
     outDir: 'dist',
@@ -151,9 +119,6 @@ export default defineConfig({
     }),
     VitePWA({
       strategies: 'generateSW',
-      // 注册由 src/app/pwa.ts 负责（要带版本化 URL），这里别注入任何东西。
-      // registerType 仍需设成 prompt：它决定生成的 sw.js 不自动 skipWaiting，
-      // 而是等页面发 SKIP_WAITING 消息——对局中途被刷新会毁掉一盘棋。
       registerType: 'prompt',
       injectRegister: null,
       manifestFilename: 'manifest.webmanifest',
@@ -195,10 +160,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        // 自动 skipWaiting：新版本装好即接管，配合 src/app/pwa.ts 的自动刷新。
-        // 早先设成 false（等玩家点提示）在纯静态站点上会自锁——入口 HTML 里的
-        // 构建号来自被旧 SW 缓存的 HTML，永远不变，新 SW 便永远停在 waiting。
-        skipWaiting: true,
+        skipWaiting: false,
         runtimeCaching: [
           {
             urlPattern: runtimeAssetPattern,

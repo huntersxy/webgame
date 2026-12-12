@@ -32,28 +32,30 @@ const check = (n: string, c: boolean, e = '') => {
   }
 };
 
-const browser = await openEdge(`${base}/#/`, {
+const browser = await openEdge('about:blank', {
   flags: ['--enable-unsafe-webgpu', '--window-size=1280,1000', '--force-device-scale-factor=1'],
   timeout: 15_000,
 });
 const { evaluate: ev, rpc, on } = browser;
 try {
   const errors: string[] = [];
+  let documentLoads = 0;
   on('Runtime.exceptionThrown', ({ exceptionDetails }) => errors.push(exceptionDetails.exception?.description ?? exceptionDetails.text));
   on('Log.entryAdded', ({ entry }) => {
     if (entry.level === 'error') errors.push(entry.text);
   });
+  on('Page.frameNavigated', ({ frame }) => {
+    if (!frame.parentId && /^https?:/.test(frame.url)) documentLoads++;
+  });
   await rpc('Runtime.enable');
   await rpc('Log.enable');
+  await rpc('Page.enable');
+  await rpc('Page.navigate', { url: `${base}/#/` });
   await sleep(2500);
 
   // ── 九款游戏路由逐个进一遍，确认视图激活且画布有内容 ──
   console.log('== 大厅和游戏路由 ==');
   const routes = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'campaign'];
-  // 首访时 PWA 自动接管会触发 1-2 次整页 reload（pwa.ts activateWaiting →
-  // controllerchange → location.reload，reloadGuard 限 30s 内 ≤2 次），重载后
-  // 页面按 hash 自行恢复路由。固定 sleep 单点采样会撞上重载窗口——读状态改为
-  // 轮询重试：撞上「执行上下文销毁」就重读，未达标就带超时预算继续等。
   const evSafe = async <T,>(expr: string): Promise<T | null> => {
     try {
       return await ev<T>(expr);
@@ -123,7 +125,6 @@ try {
       const deadline = Date.now() + (r === 'go' || r === 'ddz' ? 6000 : 4500);
       while (!cond(st) && Date.now() < deadline) {
         await sleep(400);
-        // 重载可能把「设 hash」那一步一起刷掉，重读前重申一次（hash 相同不会重复触发事件）
         await evSafe(`location.hash = '#/${r}'`);
         st = await readState();
       }
@@ -142,6 +143,15 @@ try {
         const covers = Array.from(document.querySelectorAll('#games img'));
         return covers.length === 8 && covers.every(image => image.naturalWidth > 0) && !document.querySelector('.game-page');
       })()`),
+      );
+      check(
+        '重复进入大厅保留原卡片',
+        await ev<boolean>(`(async () => {
+          const first = document.querySelector('#games .game-card');
+          document.querySelector('[data-tab="home"]').click();
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          return !!first && first === document.querySelector('#games .game-card');
+        })()`),
       );
     } else if (ok) {
       check(
@@ -176,6 +186,7 @@ try {
   })()`),
   );
   check('Service Worker 已注册', pwa.swRegistered, JSON.stringify(pwa));
+  check('首次缓存和切换路由未重载页面', documentLoads === 1, `loads=${documentLoads}`);
   check('预缓存已写入（离线可开）', pwa.entries > 10, `entries=${pwa.entries}`);
 
   // ── 构建产物完整性 ──

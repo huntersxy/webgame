@@ -164,6 +164,8 @@ npm run test:site             # 站点回归：九条路由 + PWA 离线能力
 
 静态主机需为多线程 WASM 配置 `Cross-Origin-Opener-Policy: same-origin` 和 `Cross-Origin-Embedder-Policy: require-corp`。PWA 缓存和构建期预压缩配置在 [vite.config.ts](vite.config.ts)。
 
+`sw.js` 使用固定路径，静态主机应为它返回 `Cache-Control: no-cache`，CDN 也应重新验证。首次缓存不会刷新页面，有新版本时可在大厅点「刷新以更新」，也可关掉站点所有标签页后再打开。
+
 资源版本号纪律（最关键）：更换 `public/` 下任何引擎资源后，同步递增对应版本常量，否则长期缓存与 Service Worker 会让访客继续用旧文件 —— Rapfi `src/games/gomoku/rapfi-assets.ts` · 围棋 `src/games/go/model-assets.ts` · 象棋 NN `src/games/xiangqi/neural/model-assets.ts` · XQWLight `src/games/xiangqi/xqwlight.ts` · 黑白棋 `src/games/othello/egaroucid-assets.ts`。
 
 ## 项目结构

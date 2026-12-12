@@ -61,6 +61,7 @@ export function setupLibrary() {
   const categories = ['全部', ...new Set(gameIds.map((id) => games[id].category))];
   let current: Section = 'home';
   let category = categories[0];
+  let renderedGames: string | undefined;
 
   function render(): void {
     const term = query.value.trim().toLowerCase();
@@ -77,7 +78,11 @@ export function setupLibrary() {
     for (const button of filters.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.textContent === category));
     }
-    grid.innerHTML = result.map(card).join('');
+    const visibleGames = result.join(',');
+    if (renderedGames !== visibleGames) {
+      grid.innerHTML = result.map(card).join('');
+      renderedGames = visibleGames;
+    }
     mustEl('empty').hidden = result.length > 0;
     mustEl('empty-message').textContent =
       term || category !== categories[0]

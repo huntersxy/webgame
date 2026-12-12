@@ -172,11 +172,21 @@ footer .icon { width: 25px; height: 25px; color: #799ad2; }
 @media (hover: hover) {
   .shine:hover::after { animation: gleam .8s ease-out; }
 }
-.sw-toast, #records { border: 1px solid var(--line); background: white; color: var(--ink); box-shadow: var(--shadow); }
-.sw-toast { position: fixed; z-index: 10; bottom: 16px; right: 16px; padding: 10px 18px; font-size: 14px; border-radius: 16px; pointer-events: none; animation: arrive .3s; }
+#pwa-update {
+  position: fixed;
+  z-index: 10;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  box-shadow: var(--shadow);
+}
+body:not(:has(#view-home.active)) #pwa-update { display: none; }
 #records {
   position: fixed;
   margin: auto;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  box-shadow: var(--shadow);
   text-align: center;
   width: min(350px, 92vw);
   padding: 24px;
