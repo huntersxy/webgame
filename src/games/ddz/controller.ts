@@ -80,7 +80,6 @@ export class DoudizhuController {
     };
     el('ddz-sound').onclick = () => {
       audio.enabled = !audio.enabled;
-      if (!audio.enabled) this.drama.silence();
       el('ddz-sound').textContent = audio.enabled ? '音效开' : '音效关';
       el('ddz-sound').classList.toggle('on', audio.enabled);
     };

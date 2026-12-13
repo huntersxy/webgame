@@ -203,13 +203,11 @@ export class TeaBreak {
   private idleSeat = 2;
 
   private passes = 0;
-  private voice?: SpeechSynthesisUtterance;
   private endFilm?: () => void;
   constructor(
     private actors: Actors,
     private audio: AudioEngine,
   ) {
-    window.speechSynthesis?.getVoices();
     for (const seat of [1, 2]) {
       const zone = mustEl(`ddz-poke-${seat}`);
       zone.onclick = (event) => {
@@ -243,36 +241,13 @@ export class TeaBreak {
   }
   private line(seat: number, text: string, ms = 3200) {
     this.actors.say(seat, text, ms, 'ddz-chat');
-    this.speak(seat, text);
   }
   private actLine(seat: number, item: ActLine, ms = 3200) {
     this.pose(seat, item.action);
     this.line(seat, item.text, ms);
   }
-  private speak(seat: number, text: string) {
-    if (!this.audio.enabled || !window.speechSynthesis || document.hidden) return;
-    const voice = window.speechSynthesis.getVoices().find((v) => v.localService && /^zh[-_]CN/i.test(v.lang));
-    if (!voice) return;
-    this.silence();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.volume = 0.72;
-    u.pitch = [1.15, 1.36, 0.96, 1.18, 1.04, 1.24][this.id(seat)];
-    u.rate = 1.13;
-    this.voice = u;
-    u.onend = u.onerror = () => {
-      if (this.voice === u) this.voice = undefined;
-    };
-    window.speechSynthesis.speak(u);
-  }
-  silence() {
-    if (this.voice) window.speechSynthesis.cancel();
-    this.voice = undefined;
-  }
   private clearChat() {
     for (const el of table().querySelectorAll('.ddz-chat')) el.remove();
-    this.silence();
   }
   private talk = new SmallTalk();
   private pokes = [1, 2, 3].map(() => ({
@@ -537,7 +512,6 @@ export class TeaBreak {
     paint(star, id, 'smug');
     screen.dataset.shot = 'bet';
     screen.showModal();
-    this.speak(seat, quote);
     const cut = (shot: string) => {
       screen.dataset.shot = shot;
     };
@@ -549,7 +523,6 @@ export class TeaBreak {
     });
     this.film.after(5050, () => {
       cut('stunned');
-      this.silence();
       this.audio.bad();
       delete star.dataset.pose;
       this.actors.portrait(star, id);
@@ -573,7 +546,6 @@ export class TeaBreak {
     this.endFilm = () => {
       this.endFilm = undefined;
       this.film.cancel();
-      this.silence();
       screen.close();
       screen.removeAttribute('data-shot');
       mustEl('ddz-closeup').replaceChildren();

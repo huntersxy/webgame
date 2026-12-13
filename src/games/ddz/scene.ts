@@ -288,8 +288,8 @@ export class TeaTable {
   private render() {
     const now = performance.now(),
       w = this.width;
-    // 加宽后沿，确保两侧牌友的袖口在最窄横屏也被桌沿遮住。
-    this.place(this.table, 0, 752, -400, w * 1.9, 2500, -1.267);
+    // 下移牌桌与落牌区，避免桌面木沿遮挡角色手部、茶杯与道具。
+    this.place(this.table, 0, 815, -400, w * 1.95, 2500, -1.267);
     const n = this.hand.length,
       step = Math.min(78, (w * 0.82 - 144) / Math.max(1, n - 1));
     const size = Math.min(203, step * 3.55);
@@ -372,7 +372,7 @@ export class TeaTable {
     const landed = Math.min(116, spacing * 3.45);
     this.shadow.visible = m > 0;
     this.shadow.material.opacity = ease(elapsed / 460);
-    this.place(this.shadow, 10, 529, 0, (m - 1) * spacing * 1.55 + 205, 149);
+    this.place(this.shadow, 10, 565, 0, (m - 1) * spacing * 1.55 + 205, 149);
     this.pile.forEach((p, i) => {
       const d = i - (m - 1) / 2;
       const dt = elapsed - (run ? i * 30 : plane ? Math.abs(d) * 25 : this.type === 2 ? i * 65 : this.type === 3 ? i * 43 : i * 12);
@@ -382,7 +382,7 @@ export class TeaTable {
       if (u < 1) moving = true;
       const origin = this.origins[i];
       const x = origin.x * (1 - t) + d * spacing * t + (plane ? arc * w * 0.18 : 0);
-      const y = 489 + (origin.y - 489) * (1 - t) - arc * (plane ? 198 : run ? 120 : this.type === 3 ? 145 : 76);
+      const y = 525 + (origin.y - 525) * (1 - t) - arc * (plane ? 198 : run ? 120 : this.type === 3 ? 145 : 76);
       const s = landed + (origin.size - landed) * (1 - t) + arc * (bomb ? 103 : 24);
       this.place(
         p,

@@ -54,9 +54,9 @@ body:has(#view-ddz.active) {
   left: 77%;
 }
 .ddz-actor {
-  width: min(52dvh, 45vw);
-  height: 52%;
-  top: 3%;
+  width: min(49dvh, 43vw);
+  height: 49%;
+  top: 0.5%;
   background-size: 200% 200%;
   transform-origin: 50% 100%;
   animation: ddz-rest 4.6s infinite ease-in-out;
@@ -83,7 +83,7 @@ body:has(#view-ddz.active) {
   left: -2%;
   width: min(23dvh, 15vw);
   aspect-ratio: 1;
-  top: 51%;
+  top: 54%;
   background: url(./art/tea.webp) left/200% 100%;
   filter: drop-shadow(0.8dvh 1.6dvh 1dvh #14080199);
 }
@@ -91,7 +91,7 @@ body:has(#view-ddz.active) {
   left: auto;
   right: -1.5%;
   background-position: right;
-  top: 50%;
+  top: 53%;
 }
 .ddz-tea:after,
 .ddz-tea:before {
@@ -217,7 +217,7 @@ body:has(#view-ddz.active) {
   color: #b52022;
 }
 .ddz-seat {
-  top: 48.6%;
+  top: 50.5%;
   display: flex;
   align-items: center;
   gap: 1.3dvh;
@@ -256,7 +256,7 @@ body:has(#view-ddz.active) {
   translate: none;
 }
 #ddz-move {
-  top: 33%;
+  top: 36%;
   color: #fff8d4;
   font-size: 3dvh;
   letter-spacing: 0.12em;
@@ -268,13 +268,13 @@ body:has(#view-ddz.active) {
   background: linear-gradient(90deg, transparent, #24150dd9 18% 82%, transparent);
 }
 #ddz-turn {
-  top: 55.9%;
+  top: 58.2%;
   letter-spacing: 0.1em;
   color: #ffe7ad;
   line-height: 1.25;
 }
 .ddz-actions {
-  top: 61.6%;
+  top: 63.8%;
   display: flex;
   gap: 2.2dvh;
 }
@@ -469,7 +469,7 @@ body:has(#view-ddz.active) {
   color: inherit;
 }
 #ddz-table.long .ddz-seat:not(#ddz-seat-0) {
-  top: 41%;
+  top: 44.5%;
 }
 @media (max-height: 450px) {
   .ddz-actions {
@@ -485,7 +485,7 @@ body:has(#view-ddz.active) {
     font-size: 11px;
   }
   #ddz-turn {
-    top: 55.6%;
+    top: 57.8%;
   }
 }
 
