@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
   <title>汐兮雨的小鱼池 — 游戏大厅</title>
   <meta name="description" content="汐兮雨的小鱼池，免注册、无广告的网页游戏大厅。五子棋、围棋、中国象棋、黑白棋、军棋、斗地主与休闲小游戏，支持本地 AI 对弈和离线游玩。">
   <meta name="theme-color" content="#416fd5">
@@ -14,6 +16,58 @@
   <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
   <link rel="preload" href="/src/app/art/kuaile.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/src/app/styles.css">
+  <script>
+    (function () {
+      var KEY = 'pond-entry-recover';
+      function recover() {
+        try {
+          var last = Number(sessionStorage.getItem(KEY) || 0);
+          if (Date.now() - last < 15000) return;
+          sessionStorage.setItem(KEY, String(Date.now()));
+        } catch (e) {}
+        var p = Promise.resolve();
+        if ('serviceWorker' in navigator) {
+          p = p.then(function () {
+            return navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (r) { return r.unregister().catch(function () {}); }));
+            });
+          });
+        }
+        if ('caches' in window) {
+          p = p.then(function () {
+            return caches.keys().then(function (keys) {
+              return Promise.all(
+                keys
+                  .filter(function (k) { return /^workbox-precache/.test(k); })
+                  .map(function (k) { return caches.delete(k).catch(function () {}); })
+              );
+            });
+          });
+        }
+        p.finally(function () {
+          var u = new URL(location.href);
+          u.searchParams.set('_r', String(Date.now()));
+          location.replace(u.toString());
+        });
+      }
+      window.addEventListener('error', function (e) {
+        var t = e && e.target;
+        if (t && t.tagName === 'SCRIPT' && /\/assets\/index-/.test(t.src || '')) recover();
+      }, true);
+      window.addEventListener('DOMContentLoaded', function () {
+        var u = new URL(location.href);
+        if (u.searchParams.has('_r')) {
+          u.searchParams.delete('_r');
+          history.replaceState(null, '', u.toString());
+        }
+        setTimeout(function () {
+          var m = document.getElementById('main');
+          var l = document.getElementById('loading');
+          if (m && !m.querySelector('.view.active') && (!l || l.hidden)) recover();
+        }, 2500);
+      });
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">

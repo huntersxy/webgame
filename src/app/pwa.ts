@@ -31,9 +31,10 @@ function reloadOnceForUpdate(): void {
   location.reload();
 }
 
-function watchForUpdates(registration: ServiceWorkerRegistration, hadController: boolean): void {
+function watchForUpdates(registration: ServiceWorkerRegistration, initialController: boolean): void {
   const serviceWorker = navigator.serviceWorker;
   const button = mustEl<HTMLButtonElement>('pwa-update');
+  let hadController = initialController;
   let selectedWorker: ServiceWorker | null = null;
   let reloading = false;
   let lastCheck = 0;
@@ -70,6 +71,7 @@ function watchForUpdates(registration: ServiceWorkerRegistration, hadController:
       reloading = true;
       location.reload();
     } else {
+      hadController = true;
       syncButton();
     }
   });

@@ -146,7 +146,7 @@ export default defineConfig({
     }),
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: null,
       manifestFilename: 'manifest.webmanifest',
       // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/shared/assets/ 里带哈希的
@@ -190,7 +190,9 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: true,
+        // 不在 SW 线程安装期强行 skipWaiting，避免刷新旧 index.html 时新 SW 抢先删除旧入口 JS；
+        // 改由已正常启动的页面（src/app/pwa.ts）在安全时机主动发送 SKIP_WAITING 并自动刷新。
+        skipWaiting: false,
         runtimeCaching: [
           {
             // 带内容哈希的斗地主专属立绘图集：首访缓存，换版自动生成新哈希 URL。
