@@ -264,6 +264,17 @@ export class TeaBreak {
     for (const el of table().querySelectorAll('.ddz-chat')) el.remove();
   }
   private talk = new SmallTalk();
+  private pokeDecks = new Map<string, number[]>();
+  private pickPoke<T>(seat: number, id: number, slot: string, items: T[]): T {
+    const key = `${seat}:${id}:${slot}`;
+    let pool = this.pokeDecks.get(key);
+    if (!pool?.length) {
+      pool = items.map((_, i) => i);
+      this.pokeDecks.set(key, pool);
+    }
+    const [pick] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    return items[pick];
+  }
   private pokes = [1, 2, 3].map(() => ({
     last: -Infinity,
     count: 0,
@@ -282,28 +293,31 @@ export class TeaBreak {
     const hitBack = p.count % 3 === 0;
     const id = this.id(seat);
     const character = touches[id];
-    const sleeping = target.dataset.pose === 'nap';
+    const sleeping = target.dataset.motion === 'nap';
     const busy = this.eating === seat || this.serving === seat || target.classList.contains('shock');
     p.animation?.cancel();
     p.animation = spring(target, seat === 1 ? 1 : -1, hitBack ? 1.35 : 1);
-    if (hitBack) {
-      this.audio.capture();
-      counter(table(), seat, character.mark);
-    } else this.audio.select();
 
-    const reaction: PoseLine = hitBack
-      ? toPoseLine(character.back, 't_back')
-      : sleeping
-        ? toPoseLine(character.wake, 't_wake')
+    let reaction: PoseLine;
+    if (hitBack) {
+      const back = this.pickPoke(seat, id, 'back', character.back);
+      this.audio.capture();
+      counter(table(), seat, back.mark);
+      reaction = back;
+    } else {
+      this.audio.select();
+      reaction = sleeping
+        ? this.pickPoke(seat, id, 'wake', character.wake)
         : this.eating === seat
           ? { text: '唔唔……别戳啦！', pose: 'm_eatpoke', motion: 'snack' }
           : this.serving === seat
             ? { text: '小心，茶水要洒啦！', pose: 'm_servepoke', motion: 'sip' }
             : p.count % 3 === 2
-              ? toPoseLine(character.again, 't_again')
+              ? this.pickPoke(seat, id, 'again', character.again)
               : head
-                ? toPoseLine(character.head, 't_head')
-                : toPoseLine(character.hand, 't_hand');
+                ? this.pickPoke(seat, id, 'head', character.head)
+                : this.pickPoke(seat, id, 'hand', character.hand);
+    }
 
     // 临时表情只覆盖本人的待机姿势，另一位和牌桌计时均不受影响。
     if (!target.classList.contains('shock')) {
@@ -327,7 +341,6 @@ export class TeaBreak {
       );
     }
     this.quietUntil = now + 3600;
-    this.clearChat();
     this.line(seat, reaction.text, 2700);
   }
 

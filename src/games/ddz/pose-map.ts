@@ -62,10 +62,19 @@ export type PoseKey =
   | 's3'
   | 's4'
   | 't_again'
+  | 't_again2'
   | 't_back'
+  | 't_back2'
   | 't_hand'
+  | 't_hand2'
+  | 't_hand3'
+  | 't_hand4'
   | 't_head'
+  | 't_head2'
+  | 't_head3'
+  | 't_head4'
   | 't_wake'
+  | 't_wake2'
   | 'x_bomb'
   | 'x_close'
   | 'x_cup'
@@ -90,7 +99,7 @@ export function poseSlot(id: number, pose: PoseKey): readonly [url: string, cell
 }
 
 export function castSheetUrls(id: number): string[] {
-  return [0, 1, 2, 3, 4, 5, 6].map((s) => sheetUrl(id, s)).filter(Boolean);
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((s) => sheetUrl(id, s)).filter(Boolean);
 }
 
 type Slot = readonly [sheet: number, cell: number];
@@ -146,10 +155,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [1, 3],
     s4: [1, 4],
     t_again: [4, 5],
+    t_again2: [7, 6],
     t_back: [4, 6],
+    t_back2: [7, 7],
     t_hand: [4, 4],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 3],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 7],
+    t_wake2: [7, 8],
     x_bomb: [0, 6],
     x_close: [5, 0],
     x_cup: [5, 3],
@@ -211,10 +229,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [1, 3],
     s4: [1, 4],
     t_again: [4, 4],
+    t_again2: [7, 6],
     t_back: [4, 5],
+    t_back2: [7, 7],
     t_hand: [4, 3],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 2],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 6],
+    t_wake2: [7, 8],
     x_bomb: [4, 8],
     x_close: [5, 0],
     x_cup: [5, 3],
@@ -276,10 +303,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [0, 6],
     s4: [1, 3],
     t_again: [4, 4],
+    t_again2: [7, 6],
     t_back: [4, 5],
+    t_back2: [7, 7],
     t_hand: [4, 3],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 2],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 6],
+    t_wake2: [7, 8],
     x_bomb: [4, 8],
     x_close: [5, 0],
     x_cup: [5, 3],
@@ -341,10 +377,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [1, 3],
     s4: [1, 4],
     t_again: [4, 5],
+    t_again2: [7, 6],
     t_back: [4, 6],
+    t_back2: [7, 7],
     t_hand: [4, 4],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 3],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 7],
+    t_wake2: [7, 8],
     x_bomb: [0, 6],
     x_close: [5, 0],
     x_cup: [5, 3],
@@ -406,10 +451,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [1, 3],
     s4: [1, 4],
     t_again: [4, 4],
+    t_again2: [7, 6],
     t_back: [4, 5],
+    t_back2: [7, 7],
     t_hand: [4, 3],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 2],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 6],
+    t_wake2: [7, 8],
     x_bomb: [4, 8],
     x_close: [5, 0],
     x_cup: [5, 3],
@@ -471,10 +525,19 @@ export const poseSlots: Partial<Record<PoseKey, Slot>>[] = [
     s3: [1, 3],
     s4: [1, 4],
     t_again: [4, 4],
+    t_again2: [7, 6],
     t_back: [4, 5],
+    t_back2: [7, 7],
     t_hand: [4, 3],
+    t_hand2: [7, 3],
+    t_hand3: [7, 4],
+    t_hand4: [7, 5],
     t_head: [4, 2],
+    t_head2: [7, 0],
+    t_head3: [7, 1],
+    t_head4: [7, 2],
     t_wake: [4, 6],
+    t_wake2: [7, 8],
     x_bomb: [4, 8],
     x_close: [5, 0],
     x_cup: [5, 3],

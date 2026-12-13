@@ -32,11 +32,13 @@ function modelUrl(role: DdzRole): string {
   return publicAssetUrl(`games/ddz/models/${role}.onnx?v=${DDZ_ASSET_VERSION}`);
 }
 
+import type { DecisionTrace } from './heuristic';
+
 /** Worker → 主线程消息 */
 export type DdzWorkerResponse =
   | { type: 'load-progress'; label: string; loaded: number; total: number }
   | { type: 'warmup-done'; ok: boolean; error?: string }
-  | { type: 'move-result'; id: number; move: number[]; q: number; ms: number }
+  | { type: 'move-result'; id: number; move: number[]; q: number; ms: number; trace?: DecisionTrace }
   | { type: 'move-error'; id: number; error: string };
 
 /** 主线程 → Worker 消息 */
@@ -50,6 +52,8 @@ type DdzWorkerRequest =
 export interface DdzDecideResult {
   move: number[];
   q: number;
+  ms: number;
+  trace?: DecisionTrace;
 }
 
 /**
@@ -106,7 +110,7 @@ export class DouzeroEngine {
         const p = this.pending.get(msg.id);
         if (p) {
           this.pending.delete(msg.id);
-          p.resolve({ move: msg.move, q: msg.q });
+          p.resolve({ move: msg.move, q: msg.q, ms: msg.ms, trace: msg.trace });
         }
         break;
       }

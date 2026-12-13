@@ -58,7 +58,9 @@ export class Actors {
     for (const node of document.querySelectorAll('.ddz-say,.ddz-spark,.ddz-call')) node.remove();
   }
   say(seat: number, msg: string, duration = 1240, extra = '') {
-    transient(
+    const table = mustEl('ddz-table');
+    for (const old of table.querySelectorAll(`.ddz-say[data-seat="${seat}"]`)) old.remove();
+    const el = transient(
       `ddz-say ${['me', 'r', 'l'][seat]} ${extra}`,
       msg,
       [
@@ -69,6 +71,18 @@ export class Actors {
       ],
       duration,
     );
+    el.dataset.seat = String(seat);
+    if (seat === 1 || seat === 2) {
+      const sibling = table.querySelector<HTMLElement>(`.ddz-say[data-seat="${3 - seat}"]`);
+      if (sibling) {
+        const a = el.getBoundingClientRect();
+        const b = sibling.getBoundingClientRect();
+        const hit = a.left < b.right + 6 && a.right + 6 > b.left && a.top < b.bottom + 6 && a.bottom + 6 > b.top;
+        if (hit) {
+          el.style.top = seat === 2 ? '13%' : '26%';
+        }
+      }
+    }
   }
   shock(seat: number, final = false) {
     const el = mustEl(`ddz-actor-${seat}`);

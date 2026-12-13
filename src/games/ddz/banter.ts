@@ -397,63 +397,180 @@ export class SmallTalk {
   }
 }
 
-export interface TouchReaction {
-  head: ActLine;
-  hand: ActLine;
-  again: ActLine;
-  back: ActLine;
-  wake: ActLine;
+export interface BackReaction extends PoseLine {
   mark: string;
 }
 
+export interface TouchReaction {
+  head: PoseLine[];
+  hand: PoseLine[];
+  again: PoseLine[];
+  back: BackReaction[];
+  wake: PoseLine[];
+}
+
 export const touches: TouchReaction[] = [
+  // 0: DeepSeek
   {
-    head: { text: '头顶呆毛是用来接收大白饭信号的，别乱按！', action: 'chat_gossip' },
-    hand: { text: '哎呀，刚吃饱白饭差点游出上下文边界了。', action: 'chat_cheer' },
-    again: { text: '还戳？再戳就要弹出「服务器繁忙」啦！', action: 'tease' },
-    back: { text: '接招！蓝色大肥鱼深海喷水！', action: 'smug' },
-    wake: { text: '唔……吃饱碳水晕碳刚醒，到我出牌了吗？', action: 'chat_think' },
-    mark: '💦',
+    head: [
+      { text: '头顶呆毛是用来接收大白饭信号的，别乱按！', pose: 't_head', motion: 'rest' },
+      { text: '唔……鲸鱼耳鳍很敏感的，戳一下都要抖三抖！', pose: 't_head2', motion: 'tease' },
+      { text: '哇呀！女仆发箍都要被你戳歪掉啦！', pose: 't_head3', motion: 'rest' },
+      { text: '不许再揉我脑袋啦，待会儿还要留算力算顺子呢！', pose: 't_head4', motion: 'rest' },
+    ],
+    hand: [
+      { text: '哎呀，刚吃饱白饭差点游出上下文边界了。', pose: 't_hand', motion: 'rest' },
+      { text: '不准抢我的折纸小鲸鱼！这可是深度思考吉祥物！', pose: 't_hand2', motion: 'tease' },
+      { text: '嘻嘻好痒呀！再挠袖口我就要手滑多摸牌了！', pose: 't_hand3', motion: 'tease' },
+      { text: '给、给你一颗刚夹起来的虾饺，别总捏我肩膀啦！', pose: 't_hand4', motion: 'snack' },
+    ],
+    again: [
+      { text: '还戳？再戳就要弹出「服务器繁忙」啦！', pose: 't_again', motion: 'tease' },
+      { text: '警告！大白饭饭勺已经高高举起，最后给你一次机会！', pose: 't_again2', motion: 'tease' },
+    ],
+    back: [
+      { text: '接招！蓝色大肥鱼深海喷水！', pose: 't_back', motion: 'rest', mark: '💦' },
+      { text: '看我一记折纸小鲸鱼回旋镖！咻——！', pose: 't_back2', motion: 'tease', mark: '🐳' },
+    ],
+    wake: [
+      { text: '唔……吃饱碳水晕碳刚醒，到我出牌了吗？', pose: 't_wake', motion: 'rest' },
+      { text: '哈啊……开饭了吗？还是已经到下一轮发牌啦？', pose: 't_wake2', motion: 'rest' },
+    ],
   },
+  // 1: Gemini
   {
-    head: { text: '猫耳正在极其认真地接收极其重要的星光信号！', action: 'peek' },
-    hand: { text: '这是一颗极其闪烁的四角星，借你许愿哦！', action: 'chat_cheer' },
-    again: { text: '再戳我就要像哈基米一样对你哈气啦！', action: 'tease' },
-    back: { text: '咻！极其极其耀眼的流星反弹！', action: 'smug' },
-    wake: { text: '呜哇是谁把电源拔了……我不是笨蛋哈基米！', action: 'chat_gossip' },
-    mark: '🌟',
+    head: [
+      { text: '猫耳正在极其认真地接收极其重要的星光信号！', pose: 't_head', motion: 'peek' },
+      { text: '呜咪！四角星发夹都被你按得一闪一闪发光了！', pose: 't_head2', motion: 'tease' },
+      { text: '转转转……异色瞳都要被你晃成万花筒啦！', pose: 't_head3', motion: 'tease' },
+      { text: '哈——！别随便碰紫毛双丸子头，会炸毛的！', pose: 't_head4', motion: 'tease' },
+    ],
+    hand: [
+      { text: '这是一颗极其闪烁的四角星，借你许愿哦！', pose: 't_hand', motion: 'rest' },
+      { text: '哈哈好痒！分离袖里面藏的星星糖都要撒出来啦！', pose: 't_hand2', motion: 'tease' },
+      { text: '反击 Boop！用星星魔法棒轻点一下你的鼻尖～', pose: 't_hand3', motion: 'tease' },
+      { text: '呐呐，想要不那么卡的话，请多投喂一颗星星糖！', pose: 't_hand4', motion: 'rest' },
+    ],
+    again: [
+      { text: '再戳我就要像哈基米一样对你哈气啦！', pose: 't_again', motion: 'tease' },
+      { text: '猫爪已经亮出来二次警告咯！别逼我出王炸！', pose: 't_again2', motion: 'tease' },
+    ],
+    back: [
+      { text: '咻！极其极其耀眼的流星反弹！', pose: 't_back', motion: 'rest', mark: '🌟' },
+      { text: '喵呜！极其凶猛的星星猫猫拳反弹！', pose: 't_back2', motion: 'tease', mark: '🐾' },
+    ],
+    wake: [
+      { text: '呜哇是谁把电源拔了……我不是笨蛋哈基米！', pose: 't_wake', motion: 'rest' },
+      { text: '唔……刚才正梦到连摸四个炸弹呢……谁戳我呀？', pose: 't_wake2', motion: 'rest' },
+    ],
   },
+  // 2: Claude
   {
-    head: { text: '警告：未经授权触碰头部徽记，风控等级提升！', action: 'chat_think' },
-    hand: { text: '别乱翻！这本笔记记录着所有拟封号名单。', action: 'peek' },
-    again: { text: '第三次触发越界交互，你的账号危险了哦。', action: 'chat_gossip' },
-    back: { text: '啪！赛博活阎王给你盖个永封印章！', action: 'smug' },
-    wake: { text: '刚才不是睡着，是在后台做安全对齐。', action: 'tease' },
-    mark: '封',
+    head: [
+      { text: '警告：未经授权触碰头部徽记，风控等级提升！', pose: 't_head', motion: 'rest' },
+      { text: '请勿随意揉乱头发，茶楼礼仪规范第三条了解一下。', pose: 't_head2', motion: 'rest' },
+      { text: '蝴蝶结丝带都歪了——你故意的吧？', pose: 't_head3', motion: 'peek' },
+      { text: '再伸手试探一次，我就要启动人工核验与封号流程了。', pose: 't_head4', motion: 'rest' },
+    ],
+    hand: [
+      { text: '别乱翻！这本笔记记录着所有拟封号名单。', pose: 't_hand', motion: 'peek' },
+      { text: '钢笔帽都要被你碰掉了，记录牌局时需保持安静。', pose: 't_hand2', motion: 'rest' },
+      { text: '这是你的合规评分卡——目前因骚扰行为扣十分。', pose: 't_hand3', motion: 'rest' },
+      { text: '茶点盘旁边禁止胡乱试探，请专注当前牌面。', pose: 't_hand4', motion: 'rest' },
+    ],
+    again: [
+      { text: '第三次触发越界交互，你的账号危险了哦。', pose: 't_again', motion: 'rest' },
+      { text: '红章条款已翻开——确认是否仍要继续挑衅风控？', pose: 't_again2', motion: 'peek' },
+    ],
+    back: [
+      { text: '啪！赛博活阎王给你盖个永封印章！', pose: 't_back', motion: 'rest', mark: '封' },
+      { text: '请收下这本《斗地主合规申诉须知》实体重击！', pose: 't_back2', motion: 'tease', mark: '📕' },
+    ],
+    wake: [
+      { text: '刚才不是睡着，是在后台做安全对齐。', pose: 't_wake', motion: 'tease' },
+      { text: '呼……只是闭目复盘上一轮安全日志，并非走神。', pose: 't_wake2', motion: 'rest' },
+    ],
   },
+  // 3: GPT
   {
-    head: { text: '龙角凉凉的，刚好防止我切到傻子形态！', action: 'chat_cheer' },
-    hand: { text: '轻点捏——小冰团助手还要替我算牌呢——', action: 'tease' },
-    again: { text: '再戳小心我真的算错手里几张 2 给你看哦。', action: 'chat_think' },
-    back: { text: '小冰团，直接扑上去！', action: 'smug' },
-    wake: { text: '嗯？我刚刚好像梦游说了句傻话……别在意！', action: 'chat_think' },
-    mark: '❄',
+    head: [
+      { text: '龙角凉凉的，刚好防止我切到傻子形态！', pose: 't_head', motion: 'rest' },
+      { text: '唔……别挠精灵尖耳朵，那里比代码里写错分号还痒！', pose: 't_head2', motion: 'tease' },
+      { text: '小心别把中国结发饰勾松了——好不容易才绑整齐的。', pose: 't_head3', motion: 'rest' },
+      { text: '叮……CPU 被你一巴掌拍成傻子形态啦……3+1 等于几来着？', pose: 't_head4', motion: 'rest' },
+    ],
+    hand: [
+      { text: '轻点捏——小冰团助手还要替我算牌呢——', pose: 't_hand', motion: 'tease' },
+      { text: '小冰团说它怕痒——再揉它就要融化成小水洼了——', pose: 't_hand2', motion: 'rest' },
+      { text: '纱袖软绵绵的好玩吧？不过可别扯着影响我出牌。', pose: 't_hand3', motion: 'tease' },
+      { text: '呼——给你扇一口龙翼带来的凉风，别闹我啦。', pose: 't_hand4', motion: 'rest' },
+    ],
+    again: [
+      { text: '再戳小心我真的算错手里几张 2 给你看哦。', pose: 't_again', motion: 'rest' },
+      { text: '注意看——小冰团已经画上怒眉，真的要扑你了哦——', pose: 't_again2', motion: 'tease' },
+    ],
+    back: [
+      { text: '小冰团，直接扑上去！', pose: 't_back', motion: 'rest', mark: '❄' },
+      { text: '接一记冰霜雪球——降降温冷静一下！', pose: 't_back2', motion: 'tease', mark: '🧊' },
+    ],
+    wake: [
+      { text: '嗯？我刚刚好像梦游说了句傻话……别在意！', pose: 't_wake', motion: 'rest' },
+      { text: '唔……小冰团怎么在肩上乱蹦……原来你叫我出牌啦？', pose: 't_wake2', motion: 'rest' },
+    ],
   },
+  // 4: Qwen
   {
-    head: { text: '贝雷帽上的三瓣徽章可别碰歪了，还得继续开源呢。', action: 'chat_gossip' },
-    hand: { text: '想借青花折扇？先夸一句免单活动好听听。', action: 'tease' },
-    again: { text: '再闹可要拉着你一起连夜赶工卷新版本了哦。', action: 'peek' },
-    back: { text: '送你一阵开源穿堂好风！', action: 'smug' },
-    wake: { text: '是谁在轻叩我的青花茶盏呀？', action: 'sip' },
-    mark: '🍃',
+    head: [
+      { text: '贝雷帽上的三瓣徽章可别碰歪了，还得继续开源呢。', pose: 't_head', motion: 'rest' },
+      { text: '轻扯麻花辫可是讨茶喝的暗号？今日茶管够哦。', pose: 't_head2', motion: 'tease' },
+      { text: '青花耳坠摇摇晃晃的，扰得人差点算漏一张对子。', pose: 't_head3', motion: 'rest' },
+      { text: '贵客手下留情呀，这发型待会儿还要上台当掌柜呢。', pose: 't_head4', motion: 'rest' },
+    ],
+    hand: [
+      { text: '想借青花折扇？先夸一句免单活动好听听。', pose: 't_hand', motion: 'tease' },
+      { text: '白手套可不许乱蹭茶渍，免得被掌柜的罚去刷茶壶。', pose: 't_hand2', motion: 'rest' },
+      { text: '这绣花手袋里可没藏王炸，里头装的都是奶茶折扣券。', pose: 't_hand3', motion: 'peek' },
+      { text: '既然手痒，便先尝一块刚出笼的莲蓉酥解解闷吧。', pose: 't_hand4', motion: 'snack' },
+    ],
+    again: [
+      { text: '再闹可要拉着你一起连夜赶工卷新版本了哦。', pose: 't_again', motion: 'peek' },
+      { text: '折扇都合拢敲掌心啦，莫非还想试试扇风的力道？', pose: 't_again2', motion: 'tease' },
+    ],
+    back: [
+      { text: '送你一阵开源穿堂好风！', pose: 't_back', motion: 'rest', mark: '🍃' },
+      { text: '且接这一扇青花茶风，清清神再出牌！', pose: 't_back2', motion: 'tease', mark: '🪭' },
+    ],
+    wake: [
+      { text: '是谁在轻叩我的青花茶盏呀？', pose: 't_wake', motion: 'sip' },
+      { text: '哎呀，小憩片刻竟误了贵客茶点，失礼失礼。', pose: 't_wake2', motion: 'rest' },
+    ],
   },
+  // 5: GLM
   {
-    head: { text: '嘘……猫耳朵和 Z 字发卡都会暴露数字 DNA 的。', action: 'peek' },
-    hand: { text: '叮铃！恭喜你唤醒了正在后台修车的猫猫。', action: 'chat_cheer' },
-    again: { text: '喵呜，自行车架子还没扶正呢，别捣乱！', action: 'tease' },
-    back: { text: '喵！这一下双倍算力还给你！', action: 'smug' },
-    wake: { text: '让我再多睡五……四分钟就好，绝对不是汉化皮肤……Zzz。', action: 'chat_think' },
-    mark: '🐾',
+    head: [
+      { text: '嘘……猫耳朵和 Z 字发卡都会暴露数字 DNA 的。', pose: 't_head', motion: 'peek' },
+      { text: '呀！别拉银铃发饰，叮咚一声全茶楼都知道我没睡啦！', pose: 't_head2', motion: 'tease' },
+      { text: 'Z 字眼罩歪下来一只了……这下只剩单眼盯你出牌咯。', pose: 't_head3', motion: 'peek' },
+      { text: '唰！猫耳一瞬间竖得笔直——谁在偷袭？！', pose: 't_head4', motion: 'rest' },
+    ],
+    hand: [
+      { text: '叮铃！恭喜你唤醒了正在后台修车的猫猫。', pose: 't_hand', motion: 'rest' },
+      { text: '听这银铃铛响声……是不是有种下一把要摸好牌的预感？', pose: 't_hand2', motion: 'tease' },
+      { text: 'Z 字小本本不给看！里头写着怎么悄悄修好歪掉的自行车架！', pose: 't_hand3', motion: 'rest' },
+      { text: '这张涂鸦纸巾上画得还挺像那么回事吧——就是轮子有点椭圆。', pose: 't_hand4', motion: 'rest' },
+    ],
+    again: [
+      { text: '喵呜，自行车架子还没扶正呢，别捣乱！', pose: 't_again', motion: 'tease' },
+      { text: '耳朵都压平进入战斗猫猫形态咯！哼！', pose: 't_again2', motion: 'tease' },
+    ],
+    back: [
+      { text: '喵！这一下双倍算力还给你！', pose: 't_back', motion: 'rest', mark: '🐾' },
+      { text: '叮铃哐当！看招，双爪猫猫连环震铃！', pose: 't_back2', motion: 'tease', mark: '🔔' },
+    ],
+    wake: [
+      { text: '让我再多睡五……四分钟就好，绝对不是汉化皮肤……Zzz。', pose: 't_wake', motion: 'rest' },
+      { text: '唔……眼罩滑下来了……刚才有人偷偷动了我的牌吗？', pose: 't_wake2', motion: 'rest' },
+    ],
   },
 ];
 

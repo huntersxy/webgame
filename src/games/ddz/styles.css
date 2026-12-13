@@ -315,8 +315,9 @@ body:has(#view-ddz.active) {
 }
 .ddz-say {
   position: absolute;
-  left: 33%;
-  top: 24%;
+  left: 29%;
+  top: 14%;
+  max-width: 19cqw;
   padding: 1cqh 2cqh;
   border-radius: 1.8cqh 1.8cqh 1.8cqh 0;
   background: #fff5db;
@@ -327,12 +328,14 @@ body:has(#view-ddz.active) {
 }
 .ddz-say.r {
   left: auto;
-  right: 33%;
+  right: 29%;
+  top: 24%;
   border-radius: 1.8cqh 1.8cqh 0 1.8cqh;
 }
 .ddz-say.me {
   left: 47%;
   top: 65%;
+  max-width: 30cqw;
 }
 .ddz-spark {
   position: absolute;
@@ -394,7 +397,12 @@ body:has(#view-ddz.active) {
   color: #946b50;
 }
 #ddz-result {
-  top: 56%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(88cqw, 780px);
+  max-height: 70cqh;
+  overflow-y: auto;
+  white-space: normal;
   pointer-events: auto;
 }
 #ddz-result strong {
@@ -403,7 +411,78 @@ body:has(#view-ddz.active) {
   color: #962f17;
 }
 #ddz-result button {
-  margin-top: 2cqh;
+  margin-top: 1.6cqh;
+}
+.ddz-reveal {
+  margin-top: 1.6cqh;
+  padding-top: 1.2cqh;
+  border-top: 1px dashed #c8965d;
+  display: grid;
+  gap: 1.1cqh;
+  text-align: left;
+}
+.ddz-reveal-row {
+  background: #f9e6be;
+  border: 1px solid #d5ab74;
+  border-radius: 1.3cqh;
+  padding: 0.9cqh 1.4cqh;
+}
+.ddz-reveal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1cqh;
+  margin-bottom: 0.7cqh;
+  font-size: max(12px, 2.05cqh);
+  color: #5a2c1c;
+}
+.ddz-reveal-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqh;
+}
+.ddz-reveal-head em {
+  font-style: normal;
+  font-size: 0.86em;
+  padding: 0.15cqh 0.8cqh;
+  border-radius: 0.8cqh;
+  background: #d8be92;
+  color: #532d20;
+}
+.ddz-reveal-head em.land {
+  background: #b63821;
+  color: #fff2c2;
+}
+.ddz-reveal-head b {
+  font-weight: 700;
+  color: #84482b;
+}
+.ddz-mini-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45cqh;
+}
+.ddz-mini-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.4cqh;
+  padding: 0.22cqh 0.65cqh;
+  border-radius: 0.55cqh;
+  border: 1px solid #caa472;
+  background: #fffcf2;
+  color: #27212a;
+  font:
+    700 max(11px, 1.95cqh)/1.2 Georgia,
+    var(--body);
+  box-shadow: 0 0.15cqh 0.35cqh #42211526;
+}
+.ddz-mini-card.red {
+  color: #b52022;
+}
+.ddz-reveal-empty {
+  font-size: max(12px, 1.95cqh);
+  color: #8b5b3c;
 }
 #ddz-rotate {
   display: none;

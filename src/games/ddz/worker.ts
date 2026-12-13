@@ -19,7 +19,7 @@ import * as ort from 'onnxruntime-web/wasm';
 // 后缀后，任何主机都会按 JavaScript 下发。
 import type { DdzState } from './game';
 import { getObs } from './encoder';
-import { selectBestAction } from './heuristic';
+import { selectBestActionWithTrace } from './heuristic';
 import type { DdzWorkerResponse } from './douzero';
 
 function reply(msg: DdzWorkerResponse): void {
@@ -90,15 +90,18 @@ async function handleMove(id: number, state: DdzState, seat: number): Promise<vo
   const out = results[outKey];
   const data = out.data as Float32Array;
 
-  const move = selectBestAction(state, seat, obs.legalActions, data);
+  const { move, trace } = selectBestActionWithTrace(state, seat, obs.legalActions, data);
   const bestIdx = obs.legalActions.indexOf(move);
+  const ms = performance.now() - t0;
+  trace.ms = ms;
 
   reply({
     type: 'move-result',
     id,
     move,
     q: bestIdx >= 0 ? data[bestIdx] : data[0],
-    ms: performance.now() - t0,
+    ms,
+    trace,
   });
 }
 

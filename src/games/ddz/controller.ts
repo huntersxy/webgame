@@ -2,10 +2,10 @@ import type { AudioEngine } from '../../shared/ui/audio';
 import { appendLog } from '../../shared/ui/format';
 import { Stats } from '../../shared/ui/stats';
 import { mustEl as el } from '../../shared/ui/dom';
-import { cryptoRandom, DdzGame, type DdzCard, shuffle } from './game';
+import { cryptoRandom, DdzGame, type DdzCard, type DdzState, rivalOfSeq, shuffle } from './game';
 import { type Move, getMoveType, moveEquals } from './rules';
 import { DouzeroEngine } from './douzero';
-import { aiBid, heuristicMove } from './heuristic';
+import { aiBid, bidScore, type DecisionTrace, heuristicMove, heuristicMoveWithTrace } from './heuristic';
 import { TeaTable, ranks, suits } from './scene';
 import { Actors, cast, types } from './actors';
 import { gestures } from './gestures';
@@ -137,6 +137,8 @@ export class DoudizhuController {
       })
       .then((ok) => {
         this.engineState = ok ? '就绪' : '加载失败';
+        if (ok) console.info('[DDZ AI] DouZero 模型就绪（landlord / landlord_up / landlord_down）');
+        else console.warn('[DDZ AI] DouZero 加载失败，将使用内置牌理:', this.engine.error());
         this.status();
       });
   }
@@ -281,19 +283,50 @@ export class DoudizhuController {
       const generation = this.generation;
       this.timer = window.setTimeout(async () => {
         if (bidding) {
-          this.bid(aiBid(g.hands[seat], g.highestBid, cryptoRandom));
+          const hand = g.hands[seat];
+          const bidVal = aiBid(hand, g.highestBid, cryptoRandom);
+          const handText = [...hand]
+            .reverse()
+            .map((c) => (c.suit < 0 ? (ranks[c.code] ?? c.code) : `${suits[c.suit]}${ranks[c.code] ?? c.code}`))
+            .join(' ');
+          console.log(
+            `[DDZ AI 叫分] ${this.actors.name(seat)}(座${seat}) | 手牌(${hand.length}张): ${handText} | 建议叫分=${bidScore(hand)}分 | 当前最高=${g.highestBid} → ${bidVal ? `${bidVal} 分` : '不叫'}`,
+          );
+          this.bid(bidVal);
           return;
         }
         const state = g.snapshot(seat);
         let move: Move;
-        try {
-          move = this.auto && this.engine.ready() ? (await this.engine.decide(state, seat)).move : heuristicMove(state, seat);
-        } catch {
-          move = heuristicMove(state, seat);
+        let trace: DecisionTrace;
+        if (this.auto && this.engine.ready()) {
+          try {
+            const res = await this.engine.decide(state, seat);
+            move = res.move;
+            trace = res.trace ?? {
+              engine: 'douzero',
+              reason: 'DouZero',
+              handTurns: 0,
+              handControls: 0,
+              passStreak: 0,
+              candidates: [{ move, rawQ: res.q, score: res.q }],
+              totalLegal: 0,
+              ms: res.ms,
+            };
+          } catch (err) {
+            console.warn('[DDZ AI] DouZero 推理异常，回退内置牌理:', err);
+            const fallback = heuristicMoveWithTrace(state, seat);
+            move = fallback.move;
+            trace = fallback.trace;
+          }
+        } else {
+          const res = heuristicMoveWithTrace(state, seat);
+          move = res.move;
+          trace = res.trace;
         }
         if (generation !== this.generation) return;
         const legal = g.legalMoves(seat);
         if (!legal.some((m) => moveEquals(m, move))) move = legal[0];
+        this.logThink(seat, state, move, trace);
         this.commit(seat, this.match(move, seat));
       }, delay);
     }
@@ -418,6 +451,34 @@ export class DoudizhuController {
       } else this.finish();
     }
   }
+  private logThink(seat: number, state: DdzState, move: Move, trace: DecisionTrace) {
+    const fmt = (codes: number[]) => (codes.length ? codes.map((c) => ranks[c] ?? String(c)).join(' ') : '不出');
+    const roleCn = seat === state.landlordSeat ? '地主' : '农民';
+    const rival = rivalOfSeq(state.actionSeq);
+    const rivalStr = rival.length ? `${types[getMoveType(rival).type]}(${fmt(rival)})` : '自由领出';
+    const chosenStr = move.length ? `${types[getMoveType(move).type]}(${fmt(move)})` : '不出';
+    const engineLabel = trace.engine === 'douzero' ? 'DouZero' : '内置牌理';
+    const msPart = trace.ms !== undefined ? ` (${trace.ms.toFixed(1)}ms)` : '';
+    console.groupCollapsed(
+      `[DDZ AI 思考] ${this.actors.name(seat)}(座${seat}/${roleCn}) | ${engineLabel} | ${rivalStr} → ${chosenStr} | ${trace.reason}${msPart}`,
+    );
+    console.log(
+      `手牌(${state.myHand.length}张): ${fmt([...state.myHand].reverse())} | 余牌: 你=${state.handCounts[0]} 右=${state.handCounts[1]} 左=${state.handCounts[2]}`,
+    );
+    console.log(
+      `残局估值: 预估${trace.handTurns}手 | 控牌=${trace.handControls.toFixed(2)} | 连让敌方=${trace.passStreak}次 | 合法走法=${trace.totalLegal}个`,
+    );
+    if (trace.candidates.length > 0) {
+      const summary = trace.candidates
+        .map((c) => {
+          const mv = c.move.length ? fmt(c.move) : '不出';
+          return c.rawQ !== undefined ? `${mv}[Q=${c.rawQ.toFixed(3)}, 综合=${c.score.toFixed(3)}]` : `${mv}[分=${c.score.toFixed(2)}]`;
+        })
+        .join(' | ');
+      console.log(`Top 候选: ${summary}`);
+    }
+    console.groupEnd();
+  }
   private finish() {
     const r = this.game.result!;
     const win = r.deltas[0] > 0;
@@ -428,6 +489,27 @@ export class DoudizhuController {
     }
     if (win) this.audio.win();
     else this.audio.lose();
+    const cardLabel = ({ code, suit }: DdzCard) =>
+      suit < 0 ? (code === 30 ? '大王' : '小王') : `${suits[suit] ?? ''}${ranks[code] ?? code}`;
+    for (const seat of [2, 1]) {
+      const cards = [...this.game.hands[seat]].reverse();
+      this.log(`${this.actors.name(seat)} 亮牌 · ${cards.length ? cards.map(cardLabel).join(' ') : '已出完'}`);
+    }
+    const revealRows = [2, 1]
+      .map((seat) => {
+        const cards = [...this.game.hands[seat]].reverse();
+        const role = seat === r.landlordSeat ? '地主' : '农民';
+        const cardsHtml = cards.length
+          ? `<div class="ddz-mini-cards">${cards
+              .map((c) => {
+                const red = c.suit === 1 || c.suit === 3 || c.code === 30 ? ' red' : '';
+                return `<span class="ddz-mini-card${red}">${cardLabel(c)}</span>`;
+              })
+              .join('')}</div>`
+          : '<span class="ddz-reveal-empty">已出完</span>';
+        return `<div class="ddz-reveal-row"><div class="ddz-reveal-head"><span>${this.actors.name(seat)}<em class="${role === '地主' ? 'land' : ''}">${role}</em></span><b>${cards.length ? `剩 ${cards.length} 张` : '头游'}</b></div>${cardsHtml}</div>`;
+      })
+      .join('');
     const banner = el('ddz-result');
     banner.innerHTML =
       '<strong>' +
@@ -444,7 +526,8 @@ export class DoudizhuController {
       (r.spring ? ' · 春天' : r.antiSpring ? ' · 反春' : '') +
       '<br>' +
       r.deltas.map((v, i) => this.actors.name(i) + (v > 0 ? ' +' : ' ') + v).join('　') +
-      '<br><button class="primary">再来一局</button>';
+      `<div class="ddz-reveal">${revealRows}</div>` +
+      '<button class="primary">再来一局</button>';
     banner.querySelector('button')!.onclick = () => {
       if (!this.drama.keepPlayers) this.pair = shuffle(cast.map((_, i) => i)).slice(0, 2);
       this.newGame();
