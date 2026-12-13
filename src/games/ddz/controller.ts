@@ -284,7 +284,7 @@ export class DoudizhuController {
           this.bid(aiBid(g.hands[seat], g.highestBid, cryptoRandom));
           return;
         }
-        const state = g.snapshot();
+        const state = g.snapshot(seat);
         let move: Move;
         try {
           move = this.auto && this.engine.ready() ? (await this.engine.decide(state, seat)).move : heuristicMove(state, seat);
@@ -351,7 +351,7 @@ export class DoudizhuController {
         this.notice('没有能压上的牌');
         return;
       }
-      const first = heuristicMove(this.game.snapshot(), 0);
+      const first = heuristicMove(this.game.snapshot(0), 0);
       this.hints = first.length ? [first, ...legal.filter((m) => !moveEquals(m, first))] : legal;
     }
     const cards = this.match(this.hints[this.cursor++ % this.hints.length], 0);

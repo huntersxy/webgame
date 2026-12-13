@@ -12,8 +12,19 @@ import { type Move, getLegalMoves } from './rules';
 
 /** 官方 Card2Column：3..14 → 0..11，2(17) → 12 */
 const CARD2COLUMN = new Map<number, number>([
-  [3, 0], [4, 1], [5, 2], [6, 3], [7, 4], [8, 5], [9, 6],
-  [10, 7], [11, 8], [12, 9], [13, 10], [14, 11], [17, 12],
+  [3, 0],
+  [4, 1],
+  [5, 2],
+  [6, 3],
+  [7, 4],
+  [8, 5],
+  [9, 6],
+  [10, 7],
+  [11, 8],
+  [12, 9],
+  [13, 10],
+  [14, 11],
+  [17, 12],
 ]);
 
 /** 官方 NumOnes2Array：列内 1 的个数 → 4 维模式（如 2 → [1,1,0,0]） */
@@ -112,12 +123,21 @@ function seatOfPos(landlordSeat: number, pos: 'landlord' | 'landlord_down' | 'la
   return (landlordSeat + step) % 3;
 }
 
-function concatHands(state: DdzState, mySeat: number): number[] {
-  const out: number[] = [];
-  for (let s = 0; s < 3; s++) {
-    if (s !== mySeat) out.push(...state.hands[s]);
+/** 仅通过公开记牌（整副 54 张牌减去己方手牌与三家已出明牌）推算场外未出牌集合 */
+function remainingOtherCards(state: DdzState): number[] {
+  const counts = new Map<number, number>();
+  for (const code of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17]) counts.set(code, 4);
+  counts.set(20, 1);
+  counts.set(30, 1);
+  for (const c of state.myHand) counts.set(c, Math.max(0, (counts.get(c) ?? 0) - 1));
+  for (const played of state.playedBySeat) {
+    for (const c of played) counts.set(c, Math.max(0, (counts.get(c) ?? 0) - 1));
   }
-  return out.sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const [code, n] of counts) {
+    for (let i = 0; i < n; i++) out.push(code);
+  }
+  return out;
 }
 
 export interface DdzObs {
@@ -135,14 +155,14 @@ export interface DdzObs {
  * 对齐官方 _get_obs_landlord / _get_obs_landlord_up / _get_obs_landlord_down。
  */
 export function getObs(state: DdzState, mySeat: number): DdzObs {
-  const legalActions = getLegalMoves(state.hands[mySeat], state.actionSeq);
+  const legalActions = getLegalMoves(state.myHand, state.actionSeq);
   const n = legalActions.length;
 
-  const myHand = cards2array(state.hands[mySeat]);
-  const otherHand = cards2array(concatHands(state, mySeat));
+  const myHand = cards2array(state.myHand);
+  const otherHand = cards2array(remainingOtherCards(state));
   const lastAction = cards2array(rivalOfSeq(state.actionSeq));
   const bombFeat = oneHotBomb(state.bombNum);
-  const left = (s: number): number => state.hands[s].length;
+  const left = (s: number): number => state.handCounts[s];
 
   const isLandlord = mySeat === state.landlordSeat;
   let fixed: Float32Array;

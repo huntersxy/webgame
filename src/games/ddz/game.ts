@@ -21,9 +21,11 @@ export type DdzPhase = 'bid' | 'play' | 'over';
 /** 座位：0 = 自己（下侧），1 = 右家，2 = 左家；出牌顺序 0→1→2→0 */
 export type Seat = 0 | 1 | 2;
 
-/** 可序列化的对局状态快照（传给 Worker 用，只含纯数据） */
+/** 可序列化的公平视角快照：AI 仅能看到自己的手牌与三座公开余牌张数、明牌历史 */
 export interface DdzState {
-  hands: number[][];
+  myHand: number[];
+  handCounts: [number, number, number];
+  seat: number;
   landlordSeat: number;
   actionSeq: Move[];
   lastMoveBySeat: Move[];
@@ -301,10 +303,12 @@ export class DdzGame {
     };
   }
 
-  /** 序列化快照（给 AI Worker / 编码器） */
-  snapshot(): DdzState {
+  /** 序列化公平快照（仅包含当前决策方的手牌与公开桌面状态，不含他家暗牌） */
+  snapshot(seat: number = this.turn): DdzState {
     return {
-      hands: this.hands.map((h) => handCodes(h)),
+      myHand: handCodes(this.hands[seat]),
+      handCounts: [this.hands[0].length, this.hands[1].length, this.hands[2].length],
+      seat,
       landlordSeat: this.landlordSeat,
       actionSeq: this.actionSeq.map((m) => [...m]),
       lastMoveBySeat: this.lastMoveBySeat.map((m) => [...m]),

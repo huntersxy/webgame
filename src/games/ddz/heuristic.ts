@@ -182,7 +182,7 @@ function handMoveCost(hand: Move, move: Move, info: MoveInfo): number {
  * - 非紧急局面不拿 2/王硬吃小单牌。
  */
 export function heuristicMove(state: DdzState, seat: number): Move {
-  const hand = state.hands[seat];
+  const hand = state.myHand;
   const legal = getLegalMoves(hand, state.actionSeq);
   if (legal.length === 0) return [];
 
@@ -201,8 +201,8 @@ export function heuristicMove(state: DdzState, seat: number): Move {
   const teammate = isFarmer ? 3 - seat - state.landlordSeat : -1;
   const isDownstreamTeammate = isFarmer && (seat - state.landlordSeat + 3) % 3 === 2; // 地主上家（负责顶牌）
   const enemyMinLeft = isFarmer
-    ? state.hands[state.landlordSeat].length
-    : Math.min(...[0, 1, 2].filter((s) => s !== seat).map((s) => state.hands[s].length));
+    ? state.handCounts[state.landlordSeat]
+    : Math.min(...[0, 1, 2].filter((s) => s !== seat).map((s) => state.handCounts[s]));
 
   const rival = rivalMove(state);
   if (rival.length === 0) {
@@ -233,7 +233,7 @@ export function heuristicMove(state: DdzState, seat: number): Move {
   if (isTeammateLead) {
     // 队友剩 ≤4 张、出了中大牌（单 ≥J / 对 ≥10）或出了多张牌型，直接让过
     if (
-      state.hands[teammate].length <= 4 ||
+      state.handCounts[teammate] <= 4 ||
       rival.length >= 3 ||
       (rival.length === 2 && rivalRank >= 10) ||
       (rival.length === 1 && rivalRank >= 11)
@@ -257,7 +257,7 @@ export function heuristicMove(state: DdzState, seat: number): Move {
     beats.sort((a, b) => a.cost - b.cost);
     const pick = beats[0];
     const pickRank = pick.info.rank ?? 0;
-    const urgent = enemyMinLeft <= 4 || (rivalSeat >= 0 && state.hands[rivalSeat].length <= 4);
+    const urgent = enemyMinLeft <= 4 || (rivalSeat >= 0 && state.handCounts[rivalSeat] <= 4);
 
     // 敌人打小单张（≤9）且还剩很多牌时，绝不轻易扔 2 或王
     if (!urgent && rival.length === 1 && rivalRank <= 9 && pickRank >= 17 && hand.length > 5) {
@@ -289,21 +289,21 @@ export function selectBestAction(state: DdzState, seat: number, legalActions: Mo
     }
   }
   const best = legalActions[bestIdx];
-  const myHand = state.hands[seat];
+  const myHand = state.myHand;
   if (!best || best.length === 0 || best.length === myHand.length) return best;
 
   const isFarmer = seat !== state.landlordSeat;
   const teammate = isFarmer ? 3 - seat - state.landlordSeat : -1;
   const minEnemyLeft = isFarmer
-    ? state.hands[state.landlordSeat].length
-    : Math.min(...[0, 1, 2].filter((s) => s !== seat).map((s) => state.hands[s].length));
+    ? state.handCounts[state.landlordSeat]
+    : Math.min(...[0, 1, 2].filter((s) => s !== seat).map((s) => state.handCounts[s]));
   const rival = rivalMove(state);
 
   if (isFarmer && state.lastPid === teammate && rival.length > 0) {
     const rivalInfo = getMoveType(rival);
     const passIdx = legalActions.findIndex((m) => m.length === 0);
     const strongTeammateLead =
-      state.hands[teammate].length <= 4 ||
+      state.handCounts[teammate] <= 4 ||
       rival.length >= 3 ||
       (rival.length === 2 && (rivalInfo.rank ?? 0) >= 10) ||
       (rival.length === 1 && (rivalInfo.rank ?? 0) >= 12);
