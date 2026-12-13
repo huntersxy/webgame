@@ -1,0 +1,473 @@
+/* 图集每行三格。每种姿势的重心和桌沿接触点不同。 */
+#ddz-table [data-pose]:not(.shock) {
+  background-image: var(--sprite) !important;
+  background-size: 300% 300%;
+  background-position: var(--cell) !important;
+  clip-path: inset(1.5% 1.8% 2.5%);
+}
+#ddz-table .ddz-actor[data-pose]:not(.shock) {
+  height: 51%;
+  width: min(51dvh, 44vw);
+  top: 3.5%;
+  animation:
+    tea-settle 0.35s ease-out,
+    ddz-rest 4.5s 0.35s infinite ease-in-out;
+}
+#ddz-table .ddz-actor:is([data-pose="nap"], [data-pose="chin"]):not(.shock) {
+  top: 4.8%;
+  height: 51%;
+  animation: tea-nap 3.2s infinite ease-in-out;
+}
+#ddz-table .ddz-actor:is([data-pose="bite"], [data-pose="chew"], [data-pose="pour"]):not(.shock) {
+  top: 3.4%;
+  height: 49.5%;
+  width: min(49.5dvh, 44vw);
+  animation: tea-munch 0.45s infinite alternate ease-in-out;
+}
+#ddz-table .ddz-actor[data-pose="pour"]:not(.shock) {
+  animation: tea-pour 2.1s ease-in-out;
+}
+#ddz-table .ddz-actor[data-pose="peek"]:not(.shock) {
+  animation: tea-peek 5.6s ease-in-out;
+}
+#ddz-table .ddz-actor[data-pose="tease"]:not(.shock) {
+  animation: tea-tease 0.54s alternate infinite ease-in-out;
+}
+#ddz-actor-1[data-pose="tease"]:not(.shock) {
+  scale: -1 1;
+}
+.ddz-say.ddz-chat {
+  z-index: 4;
+  max-width: 29vw;
+  line-height: 1.42;
+  top: 19%;
+  font-family: var(--body);
+  font-size: max(12px, 2.35dvh);
+  text-wrap: balance;
+}
+.ddz-chat.l {
+  left: 34%;
+}
+.ddz-chat.r {
+  right: 34%;
+}
+.ddz-cup,
+.cg-buns {
+  position: absolute;
+  aspect-ratio: 1;
+  background: url(./art/snacks.webp) left center/200% 100% no-repeat;
+  filter: drop-shadow(0.6dvh 1dvh 0.8dvh #17080070);
+  pointer-events: none;
+}
+.ddz-cup {
+  left: 81%;
+  top: 59%;
+  width: min(12vw, 18dvh);
+  animation: tea-deliver 1.18s both cubic-bezier(0.25, 0.68, 0.35, 1);
+}
+.ddz-cup:after,
+.cg-buns:after {
+  content: "";
+  position: absolute;
+  left: 43%;
+  width: 10%;
+  height: 56%;
+  bottom: 70%;
+  filter: blur(0.9dvh);
+  background: #fff6df96;
+  border-radius: 50%;
+  animation: ddz-steam 2.7s infinite;
+}
+@keyframes tea-settle {
+  from {
+    transform: translateY(4%) rotate(-3deg);
+  }
+  70% {
+    transform: scaleY(1.01);
+  }
+}
+@keyframes tea-nap {
+  50% {
+    transform: rotate(1deg) scaleY(0.966);
+  }
+}
+@keyframes tea-munch {
+  from {
+    transform: rotate(-1deg);
+  }
+  to {
+    transform: translateY(1.5%) rotate(1deg) scaleY(0.982);
+  }
+}
+@keyframes tea-tease {
+  to {
+    transform: translate(5%, 1%) rotate(3deg);
+  }
+}
+@keyframes tea-pour {
+  40%,
+  68% {
+    transform: rotate(5deg) translate(2%, 2%);
+  }
+}
+@keyframes tea-peek {
+  14%,
+  80% {
+    transform: translateY(5%) scale(1.1) rotate(4deg);
+  }
+  42% {
+    transform: scale(1.08) rotate(-3deg);
+  }
+}
+@keyframes tea-deliver {
+  from {
+    left: var(--from);
+    top: 35%;
+    transform: translateX(-50%) scale(0.38);
+    opacity: 0;
+  }
+  23% {
+    opacity: 1;
+  }
+  55% {
+    left: 66%;
+    top: 54%;
+    transform: rotate(-8deg) scale(0.69);
+  }
+  90% {
+    transform: scale(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* 收官镜头：背景、人物、蒸笼和实体牌分层移动。 */
+#ddz-cg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: none;
+  background: #421910;
+  color: #fff4d1;
+  isolation: isolate;
+  perspective: 120dvh;
+}
+#ddz-cg::backdrop {
+  background: #1a0805;
+}
+#ddz-cg:before,
+#ddz-cg:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+#ddz-cg:before {
+  background: radial-gradient(ellipse at 50% 40%, transparent 43%, #22080288);
+  border-block: 5.5dvh solid #170c0a;
+}
+.cg-room {
+  position: absolute;
+  inset: -12%;
+  background: url(./art/room.webp) center/cover;
+  filter: blur(0.54dvh) brightness(0.74);
+  animation: tea-pan 10.6s both;
+}
+#ddz-star {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  width: 100dvh;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  transform-origin: 50% 41%;
+  background-size: 200% 200%;
+  clip-path: inset(1%);
+}
+#ddz-cg[data-shot="bet"] #ddz-star {
+  animation: tea-dolly 3.9s ease-out both;
+}
+.cg-buns {
+  width: 42dvh;
+  right: 5%;
+  bottom: -2%;
+  background-position: right;
+  animation: tea-rack 3.9s both;
+}
+#ddz-cg:not([data-shot="bet"]) .cg-buns {
+  display: none;
+}
+#ddz-cg[data-shot="cards"] #ddz-star {
+  display: none;
+}
+#ddz-cg[data-shot="cards"] .cg-room {
+  background: url(./art/table.webp) center/cover;
+  filter: brightness(0.68);
+  animation: tea-felt 1.2s both;
+}
+#ddz-closeup {
+  position: absolute;
+  inset: 0;
+  perspective: 95dvh;
+  display: none;
+}
+#ddz-cg[data-shot="cards"] #ddz-closeup {
+  display: block;
+}
+#ddz-closeup canvas {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: min(20vw, 32dvh);
+  translate: -50% -50%;
+  animation: tea-slam 0.5s var(--delay) cubic-bezier(0.14, 0.68, 0.32, 1) both;
+}
+.cg-speed {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 12deg,
+    #fff7ceaa 0deg 0.34deg,
+    transparent 0.51deg 3deg,
+    #fff7ce80 3.15deg 3.33deg,
+    transparent 3.4deg 8deg
+  );
+  mask-image: radial-gradient(ellipse, transparent 29%, black 78%);
+  animation: tea-lines 0.19s steps(3) infinite;
+}
+#ddz-cg:is([data-shot="cards"], [data-shot="stunned"]) .cg-speed {
+  display: block;
+}
+#ddz-cg[data-shot="stunned"] .cg-room {
+  animation: tea-whip 0.48s both;
+}
+#ddz-cg[data-shot="stunned"] #ddz-star {
+  animation: tea-fall 1.65s both;
+}
+#ddz-cg:is([data-shot="cards"], [data-shot="stunned"]):after {
+  animation: tea-flash 0.32s both;
+}
+#ddz-cg[data-shot="eat"] #ddz-star {
+  animation:
+    tea-chew 0.32s ease-in-out infinite alternate,
+    tea-pull 3.9s ease-out both;
+}
+#ddz-cg[data-shot="eat"] .cg-room {
+  animation: tea-eat-room 4s both;
+  filter: blur(0.36dvh);
+}
+.cg-script {
+  position: absolute;
+  z-index: 4;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  padding: 2.2dvh;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #260e08e6 24% 76%, transparent);
+  font:
+    700 min(3.7dvh, 3.5vw)/1.4 KaiTi,
+    STKaiti,
+    var(--body);
+  text-shadow: 0 0.22dvh 0.3dvh #120301;
+}
+.cg-script b {
+  display: block;
+  font-size: 0.76em;
+  letter-spacing: 0.18em;
+  color: #ffd38a;
+}
+.cg-script b:before,
+.cg-script b:after {
+  content: " ❖ ";
+  font-size: 0.7em;
+}
+#ddz-table #ddz-skip {
+  position: absolute;
+  right: 3%;
+  top: 7.8%;
+  z-index: 5;
+  font-size: max(13px, 2.4dvh);
+  opacity: 0.9;
+}
+@keyframes tea-pan {
+  from {
+    transform: scale(1.25) translateX(-7%);
+  }
+  38% {
+    transform: scale(1.06) translateX(4%);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes tea-dolly {
+  0% {
+    transform: translate3d(-45%, 16%, -75dvh) rotate(-8deg);
+  }
+  18% {
+    transform: translate3d(-14%, 0, 6dvh) rotate(-1deg);
+  }
+  78% {
+    transform: translate3d(-8%, 0, 16dvh);
+  }
+  100% {
+    transform: translate3d(-2%, 3%, 40dvh) rotate(3deg);
+  }
+}
+@keyframes tea-rack {
+  from {
+    transform: scale(1.8) translateY(-28%);
+  }
+  26% {
+    transform: scale(1) translateY(-16%);
+  }
+  to {
+    transform: scale(1.3) translateY(6%);
+    filter: blur(0.6dvh);
+  }
+}
+@keyframes tea-lines {
+  to {
+    transform: scale(1.15) rotate(0.7deg);
+  }
+}
+@keyframes tea-felt {
+  from {
+    transform: scale(1.55) rotate(9deg);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes tea-slam {
+  from {
+    transform: translate3d(0, 64dvh, 65dvh) rotateX(78deg) rotateZ(30deg);
+  }
+  78% {
+    transform: translate3d(var(--x), 2dvh, -9dvh) rotate(var(--r));
+  }
+  to {
+    transform: translate3d(var(--x), 0, 0) rotate(var(--r));
+  }
+}
+@keyframes tea-whip {
+  from {
+    transform: scale(2) rotate(-14deg);
+    filter: blur(2dvh);
+  }
+  to {
+    transform: scale(1.2);
+    filter: blur(0.7dvh) saturate(0.5);
+  }
+}
+@keyframes tea-flash {
+  from {
+    background: #fff9d9;
+  }
+  to {
+    background: transparent;
+  }
+}
+@keyframes tea-fall {
+  0% {
+    transform: translateZ(65dvh);
+  }
+  16% {
+    transform: translateZ(40dvh) rotate(-5deg);
+  }
+  24% {
+    transform: translateZ(42dvh) rotate(4deg);
+  }
+  42% {
+    transform: translateZ(36dvh);
+  }
+  78% {
+    transform: translate3d(6%, 22%, -20dvh) rotate(13deg);
+  }
+  to {
+    transform: translate3d(5%, 19%, -14dvh) rotate(9deg);
+  }
+}
+@keyframes tea-eat-room {
+  from {
+    transform: scale(1.24);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes tea-chew {
+  to {
+    rotate: 1.8deg;
+    translate: -50% 1.4%;
+  }
+}
+@keyframes tea-pull {
+  from {
+    transform: translate3d(0, -9%, 31dvh);
+  }
+  to {
+    transform: translate3d(0, -4%, -12dvh);
+  }
+}
+
+/* 透明点击区位于 WebGL 画布上方、菜单下方，不截获手牌的滑动。 */
+#ddz-table button.ddz-poke,
+#ddz-table button.ddz-poke:enabled:hover,
+#ddz-table button.ddz-poke:active {
+  position:absolute;
+  left:23%;
+  translate:-50% 0;
+  top:5%;
+  height:39%;
+  width:min(45dvh,39vw);
+  background:none;
+  box-shadow:none;
+  border:none;
+  border-radius:46% 46% 20% 20%;
+  padding:0;
+  scale:1;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#ddz-table button#ddz-poke-1{left:77%}
+#ddz-table button.ddz-poke:focus-visible{outline:.35dvh dashed #ffe39a;outline-offset:.2dvh}
+.ddz-retort{
+  position:absolute;
+  top:30%;
+  translate:-50% -50%;
+  font:900 5dvh/1 KaiTi,serif;
+  color:#fff9d9;
+  text-shadow:0 .2dvh .5dvh #692800b0;
+  pointer-events:none;
+  z-index:6;
+}
+#ddz-table .ddz-actor[data-pose="nap"]:not(.shock){
+  top:6.7%;
+  animation:tea-nap 4.4s ease-in-out infinite;
+}
+#ddz-table .ddz-actor[data-pose="nap"]:not(.shock)::after{
+  content:"z Z";
+  position:absolute;
+  top:28%;
+  right:10%;
+  font:italic 700 3.8dvh Georgia,serif;
+  color:#fff4cb;
+  text-shadow:0 .2dvh .65dvh #481e0c;
+  animation:tea-dream 4.4s infinite ease-out;
+}
+@keyframes tea-dream{
+  0%,100%{opacity:0;transform:translate(-50%,10%) scale(.6)}
+  34%{opacity:1}
+  88%{opacity:0;transform:translate(12%,-145%) rotate(12deg) scale(1.2)}
+}

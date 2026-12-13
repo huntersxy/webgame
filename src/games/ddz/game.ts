@@ -7,14 +7,7 @@
  *  playedCards / bombNum），便于编码器直接消费。
  * ─────────────────────────────────────────────────────────────── */
 
-import {
-  type Move,
-  getMoveType,
-  getLegalMoves,
-  isBombMove,
-  moveEquals,
-  sortMove,
-} from './rules';
+import { type Move, getMoveType, getLegalMoves, isBombMove, moveEquals, sortMove } from './rules';
 
 /** 一张物理牌：code 为 DouZero 牌值（3..14,17,20,30），suit 0=♠ 1=♥ 2=♣ 3=♦，王为 -1 */
 export interface DdzCard {
@@ -133,11 +126,7 @@ export class DdzGame {
 
   private deal(): void {
     const deck = shuffle(newDeck(), this.rng);
-    this.hands = [
-      sortHand(deck.slice(0, 17)),
-      sortHand(deck.slice(17, 34)),
-      sortHand(deck.slice(34, 51)),
-    ];
+    this.hands = [sortHand(deck.slice(0, 17)), sortHand(deck.slice(17, 34)), sortHand(deck.slice(34, 51))];
     this.bottom = deck.slice(51);
     this.turn = Math.floor(this.rng() * 3) as Seat;
     this.bidTurn = this.turn;
@@ -179,10 +168,7 @@ export class DdzGame {
 
   private startPlay(): void {
     this.landlordSeat = this.highestBidder;
-    this.hands[this.landlordSeat] = sortHand([
-      ...this.hands[this.landlordSeat],
-      ...this.bottom,
-    ]);
+    this.hands[this.landlordSeat] = sortHand([...this.hands[this.landlordSeat], ...this.bottom]);
     this.turn = this.landlordSeat;
     this.lastPid = this.landlordSeat;
     this.phase = 'play';
@@ -213,11 +199,18 @@ export class DdzGame {
    */
   play(seat: number, cards: DdzCard[]): string | null {
     const codes = sortMove(cards.map((c) => c.code));
-    return this.playCodes(seat, codes);
+    const hand = this.hands[seat];
+    const picked = hand.filter((h) => cards.some((c) => h.code === c.code && h.suit === c.suit));
+    if (picked.length !== cards.length) return '手牌已变化，请重新选牌';
+    return this.validateAndPlay(seat, codes, picked);
   }
 
   /** 直接以牌值出牌（AI / 提示走这条入口） */
   playCodes(seat: number, codes: number[]): string | null {
+    return this.validateAndPlay(seat, codes);
+  }
+
+  private validateAndPlay(seat: number, codes: number[], picked?: DdzCard[]): string | null {
     if (this.phase !== 'play' || seat !== this.turn) return '还没轮到你出牌';
     if (codes.length === 0) return '请先选牌';
     const info = getMoveType(codes);
@@ -228,7 +221,7 @@ export class DdzGame {
       return this.rivalMove().length === 0 ? '不是合法牌型' : '管不上上家的牌';
     }
 
-    this.applyMove(seat, codes);
+    this.applyMove(seat, codes, picked);
     return null;
   }
 
@@ -240,16 +233,17 @@ export class DdzGame {
     return null;
   }
 
-  private applyMove(seat: number, codes: Move): void {
+  private applyMove(seat: number, codes: Move, picked?: DdzCard[]): void {
     if (codes.length > 0) {
       this.lastPid = seat;
       if (isBombMove(codes)) this.bombNum += 1;
       this.movesPlayedCount[seat] += 1;
-      // 从手牌里扣掉这些牌值（同点数任意物理牌均可）
-      for (const code of codes) {
-        const idx = this.hands[seat].findIndex((c) => c.code === code);
-        if (idx >= 0) this.hands[seat].splice(idx, 1);
-      }
+      if (picked) this.hands[seat] = this.hands[seat].filter((c) => !picked.includes(c));
+      else
+        for (const code of codes) {
+          const idx = this.hands[seat].findIndex((c) => c.code === code);
+          if (idx >= 0) this.hands[seat].splice(idx, 1);
+        }
       this.playedBySeat[seat].push(...codes);
     }
     this.lastMoveBySeat[seat] = [...codes];
@@ -269,10 +263,7 @@ export class DdzGame {
 
     // 春天：地主赢且两农民一张未出；反春：农民赢且地主只出过一手
     const spring = landlordWon && farmers.every((s) => this.playedBySeat[s].length === 0);
-    const antiSpring =
-      !landlordWon &&
-      this.movesPlayedCount[this.landlordSeat] === 1 &&
-      this.playedBySeat[this.landlordSeat].length > 0;
+    const antiSpring = !landlordWon && this.movesPlayedCount[this.landlordSeat] === 1 && this.playedBySeat[this.landlordSeat].length > 0;
 
     const baseScore = Math.max(1, this.highestBid);
     const multiplier = 2 ** this.bombNum * (spring || antiSpring ? 2 : 1);

@@ -1,680 +1,398 @@
-/* ───────────────────────────────────────────────────────────────
- *  controller.ts — 斗地主控制器
- *
- *  DOM 牌桌（不用 Canvas）：手牌扇面点选、叫分条、出牌/不出/提示，
- *  两个电脑座位。AI 走 DouZero（Web Worker + onnxruntime-web），
- *  模型就绪前用内置牌理启发式顶班；叫分固定走启发式强度表。
- *
- *  牌面不再是 CSS 画的文字牌，而是 public/games/ddz/cards.png 雪碧图：
- *  每张牌按 8 列网格定位，切图规则见 scripts/assets/gen-ddz-art.py。
- * ─────────────────────────────────────────────────────────────── */
-
-import { publicAssetUrl } from '../../shared/assets/url';
-import { gameStatus } from '../../shared/ui/status';
 import type { AudioEngine } from '../../shared/ui/audio';
 import { appendLog } from '../../shared/ui/format';
 import { Stats } from '../../shared/ui/stats';
-import { mustEl } from '../../shared/ui/dom';
-import { DdzGame, type DdzCard } from './game';
-import { type Move, type MoveInfo, getMoveType } from './rules';
+import { mustEl as el } from '../../shared/ui/dom';
+import { DdzGame, type DdzCard, shuffle } from './game';
+import { type Move, getMoveType, moveEquals } from './rules';
 import { DouzeroEngine } from './douzero';
 import { bidScore, heuristicMove } from './heuristic';
-
-const SEAT_NAMES = ['你', '电脑·右家', '电脑·左家'];
-const RANK_LABEL: Record<number, string> = {
-  3: '3',
-  4: '4',
-  5: '5',
-  6: '6',
-  7: '7',
-  8: '8',
-  9: '9',
-  10: '10',
-  11: 'J',
-  12: 'Q',
-  13: 'K',
-  14: 'A',
-  17: '2',
-  20: '小王',
-  30: '大王',
-};
-/* ── 牌面雪碧图 ──
- * cards.png 是 8 列 × 7 行的网格，每格 128×192（2× 于显示尺寸）。
- * 牌序与 scripts/assets/gen-ddz-art.py 一致：
- *   行 0 黑桃、行 1 红心、行 2 梅花、行 3 方块（A..K），行 4 小王、行 5 大王。
- * 贴图不在这里算缩放，改用百分比定位，见 applyCardBg()。 */
-const SHEET_COLS = 8;
-const SHEET_ROWS = 7;
-const SHEET_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
-/** 打包顺序里的花色段，必须与 gen-ddz-art.py 的 SUITS 一致 */
-const SHEET_SUITS = ['spade', 'heart', 'club', 'diamond'] as const;
-/** 大小王在打包顺序里的位置：4 花色 × 13 张之后 */
-const SHEET_JOKER_SMALL = 52;
-const SHEET_JOKER_BIG = 53;
-
-/** 牌值（3..17）→ 雪碧图里的点数记号 */
-const RANK_TO_SHEET: Record<number, string> = {
-  3: '3',
-  4: '4',
-  5: '5',
-  6: '6',
-  7: '7',
-  8: '8',
-  9: '9',
-  10: '10',
-  11: 'J',
-  12: 'Q',
-  13: 'K',
-  14: 'A',
-  17: '2',
-};
-
-const TYPE_NAME: Record<number, string> = {
-  0: '不出',
-  1: '单',
-  2: '对',
-  3: '三张',
-  4: '炸弹',
-  5: '王炸',
-  6: '三带一',
-  7: '三带二',
-  8: '顺子',
-  9: '连对',
-  10: '飞机',
-  11: '飞机带单',
-  12: '飞机带对',
-  13: '四带二',
-  14: '四带两对',
-};
-
-const setGlobalStatus = gameStatus('ddz');
+import { TeaTable, ranks, suits } from './scene';
+import { Actors, cast, types } from './actors';
+import { gestures } from './gestures';
+import { TeaBreak } from './tea-break';
 
 export class DoudizhuController {
   private game = new DdzGame();
   private engine = new DouzeroEngine();
-  private enginePref: 'auto' | 'heuristic' = 'auto';
+  private auto = true;
+  private engineState = '载入中';
+  private scene = new TeaTable(el<HTMLCanvasElement>('ddz-hand'));
+  private actors = new Actors();
+  private drama: TeaBreak;
+  private menu = el<HTMLDialogElement>('ddz-settings');
   private selected = new Set<number>();
-  private hintList: Move[] = [];
-  private hintIdx = -1;
-  private seq = 0;
-  private busy = false;
-  private shownPlayed: (Move | 'pass' | null)[] = [null, null, null];
-  private nnReady: boolean | null = null;
-  private soundOn = true;
-  private bgmOn = false;
-  /** 发牌动画只在开新局时播一次 */
-  private dealAnim = false;
-  /** 上一次渲染时各座位的出牌，用来判断哪些牌是「刚打出的」 */
-  private lastPlayed: (Move | 'pass' | null)[] = [null, null, null];
-
-  constructor(private readonly audio: AudioEngine) {
-    // 手牌点选
-    mustEl('ddz-hand').addEventListener('click', (e) => {
-      const el = (e.target as HTMLElement).closest<HTMLElement>('.ddz-card');
-      if (!el || el.dataset.idx === undefined) return;
-      if (this.game.phase !== 'play' || this.game.turn !== 0 || this.busy) return;
-      const idx = Number(el.dataset.idx);
-      if (this.selected.has(idx)) this.selected.delete(idx);
-      else this.selected.add(idx);
-      this.audio.select();
-      this.renderHand();
+  private hints: Move[] = [];
+  private cursor = 0;
+  private timer = 0;
+  private noticeTimer = 0;
+  private generation = 0;
+  private active = false;
+  private music = false;
+  private resetGesture: () => void;
+  private pair = [0, 1];
+  private get ready() {
+    return this.active && !this.menu.open && this.game.playing && this.game.turn === 0;
+  }
+  constructor(private audio: AudioEngine) {
+    this.drama = new TeaBreak(this.actors, audio);
+    this.resetGesture = gestures(el('ddz-hand'), this.scene, {
+      ready: () => this.ready,
+      indices: this.selected,
+      update: () => this.selection(),
+      play: () => this.play(),
+      pass: () => this.play(true),
+      hint: () => this.hint(),
+      group: (i) => {
+        const hand = this.game.hands[0];
+        this.selected.clear();
+        hand.forEach((c, j) => {
+          if (c.code === hand[i].code) this.selected.add(j);
+        });
+        this.selection();
+      },
     });
-
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('#ddz-bidbar [data-bid]')) {
-      btn.addEventListener('click', () => this.humanBid(Number(btn.dataset.bid)));
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('#ddz-bidbar button')) {
+      btn.onclick = () => {
+        if (!this.game.bidTurn && this.game.phase === 'bid') this.bid(+btn.dataset.bid!);
+      };
     }
-
-    mustEl('ddz-play').addEventListener('click', () => this.humanPlay());
-    mustEl('ddz-pass').addEventListener('click', () => this.humanPass());
-    mustEl('ddz-hint').addEventListener('click', () => this.hint());
-    mustEl('ddz-new').addEventListener('click', () => this.newGame());
-
-    mustEl('ddz-sound').addEventListener('click', () => {
-      this.soundOn = !this.soundOn;
-      this.audio.enabled = this.soundOn;
-      const btn = mustEl('ddz-sound');
-      btn.textContent = this.soundOn ? '🔊 音效开' : '🔇 音效关';
-      btn.classList.toggle('on', this.soundOn);
-    });
-
-    // 经典斗地主 BGM：默认关，玩家点了才播（浏览器也只在手势后才允许播放）
-    mustEl('ddz-bgm').addEventListener('click', () => {
-      this.bgmOn = !this.bgmOn;
-      if (this.bgmOn) this.audio.startDdzBgm();
-      else this.audio.stopDdzBgm();
-      const btn = mustEl('ddz-bgm');
-      btn.textContent = this.bgmOn ? '🎵 音乐开' : '🎵 音乐关';
-      btn.classList.toggle('on', this.bgmOn);
-    });
-
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('#ddz-engine button')) {
-      btn.addEventListener('click', () => {
-        this.enginePref = btn.dataset.v === 'heuristic' ? 'heuristic' : 'auto';
-        for (const b of document.querySelectorAll('#ddz-engine button')) {
-          b.classList.toggle('on', b === btn);
-        }
-        this.syncEngineUI();
-      });
+    el('ddz-play').onclick = () => this.play();
+    el('ddz-pass').onclick = () => this.play(true);
+    el('ddz-hint').onclick = () => this.hint();
+    el('ddz-new').onclick = () => {
+      this.newGame();
+      this.menu.close();
+    };
+    el('ddz-menu').onclick = () => {
+      this.stop();
+      this.drama.interrupt();
+      this.menu.showModal();
+    };
+    el('ddz-close').onclick = () => this.menu.close();
+    this.menu.onclose = () => this.advance();
+    el('ddz-full').onclick = async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await el('ddz-table').requestFullscreen({ navigationUI: 'hide' });
+      } catch {
+        this.notice('浏览器不支持全屏，请使用横屏模式');
+      }
+    };
+    el('ddz-sound').onclick = () => {
+      audio.enabled = !audio.enabled;
+      if (!audio.enabled) this.drama.silence();
+      el('ddz-sound').textContent = audio.enabled ? '音效开' : '音效关';
+      el('ddz-sound').classList.toggle('on', audio.enabled);
+    };
+    el('ddz-music').onclick = () => {
+      this.music = !this.music;
+      if (this.music) audio.startDdzBgm();
+      else audio.stopDdzBgm();
+      el('ddz-music').setAttribute('aria-pressed', String(this.music));
+    };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-engine [data-v]')) {
+      b.onclick = () => {
+        this.auto = b.dataset.v === 'auto';
+        for (const other of document.querySelectorAll('#ddz-engine [data-v]')) other.classList.toggle('on', other === b);
+        this.status();
+      };
     }
-
+    cast.forEach((name, id) => {
+      const button = document.createElement('button');
+      button.textContent = name;
+      const icon = document.createElement('i');
+      this.actors.portrait(icon, id);
+      button.prepend(icon);
+      button.onclick = () => {
+        if (this.drama.keepPlayers) return;
+        if (this.pair.includes(id)) this.pair.reverse();
+        else this.pair = [this.pair[1], id];
+        this.seats();
+      };
+      el('ddz-cast').append(button);
+    });
+    this.status();
     this.newGame();
-  }
-
-  /* ══════════ 生命周期 ══════════ */
-
-  redraw(): void {
-    this.renderAll();
-  }
-
-  /** 进入视图时调用：预取 DouZero 模型（约 17MB，带进度条） */
-  warmUp(): void {
-    if (this.engine.ready() || this.busyLoading()) return;
-    this.showEngineLoad(true);
     this.engine
-      .warmUp((loaded, total, label) => {
-        const pct = Math.min(100, Math.round((loaded / total) * 100));
-        this.setEngineLoad(pct, `${label}（${(loaded / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(0)} MB）`);
+      .warmUp((loaded, total) => {
+        this.engineState = `加载 ${Math.round((100 * loaded) / total)}%`;
+        this.status();
       })
       .then((ok) => {
-        this.showEngineLoad(false);
-        this.nnReady = ok;
-        this.syncEngineUI();
-        if (ok) {
-          setGlobalStatus('AI 就绪');
-          appendLog(mustEl('ddz-log'), '🧠 <b>DouZero 模型已就绪</b> · 三个角色网络全部加载完成');
-        } else {
-          setGlobalStatus('AI 就绪（内置牌理兜底）');
-          appendLog(
-            mustEl('ddz-log'),
-            `⚠️ <b>DouZero 模型加载失败</b>：${this.engine.error() ?? '未知原因'}<br>已回退到内置牌理 AI；刷新页面可重试。`,
-          );
-        }
+        this.engineState = ok ? '就绪' : '加载失败';
+        this.status();
       });
   }
-
-  private loadingFlag = false;
-  private busyLoading(): boolean {
-    return this.loadingFlag;
+  private status() {
+    el('ddz-engine-note').textContent =
+      `DouZero ${this.engineState} · 当前使用${this.auto && this.engine.ready() ? '神经网络' : '内置牌理'}。点名字换人，点已入座的牌友交换左右。`;
   }
-
-  /* ══════════ 新局与回合驱动 ══════════ */
-
-  private newGame(): void {
-    this.seq += 1;
-    this.busy = false;
-    this.selected.clear();
-    this.hintList = [];
-    this.hintIdx = -1;
-    this.shownPlayed = [null, null, null];
-    this.lastPlayed = [null, null, null];
-    this.dealAnim = true;
+  private seats() {
+    this.actors.set(2, this.pair[0]);
+    this.actors.set(1, this.pair[1]);
+    Array.from(el('ddz-cast').children).forEach((button, id) => button.classList.toggle('on', this.pair.includes(id)));
+    this.labels();
+  }
+  enter() {
+    this.active = true;
+    this.scene.setActive(true);
+    this.advance();
+  }
+  leave() {
+    this.active = false;
+    this.drama.stop();
+    this.stop();
+    this.scene.setActive(false);
+    this.menu.close();
+    if (document.fullscreenElement === el('ddz-table')) document.exitFullscreen().catch(() => {});
+  }
+  private stop() {
+    this.drama.stopIdle();
+    clearTimeout(this.timer);
+    this.generation++;
+    this.resetGesture();
+  }
+  private newGame() {
+    this.stop();
+    this.actors.reset();
     this.game = new DdzGame();
-    mustEl('ddz-result').classList.add('hidden');
-    appendLog(mustEl('ddz-log'), '🃏 <b>新一局开始</b> · 发牌完毕，开始叫分');
-    this.renderAll();
+    el('ddz-log').replaceChildren();
+    el('ddz-result').hidden = true;
+    el('ddz-notice').textContent = '';
+    this.seats();
+    this.drama.newRound();
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-cast button')) b.disabled = false;
+    this.deal();
     this.advance();
   }
-
-  /** 回合推进：叫分/出牌阶段自动调度（人操作则等待按钮） */
-  private advance(): void {
-    const seq = this.seq;
-    if (this.game.phase === 'bid') {
-      this.renderAll();
-      if (this.game.bidTurn === 0) {
-        this.renderBidBar();
-        return;
-      }
-      this.busy = true;
-      this.renderTurnPill(`${SEAT_NAMES[this.game.bidTurn]} 叫分中…`);
-      window.setTimeout(() => {
-        if (seq !== this.seq) return;
-        this.busy = false;
-        const seat = this.game.bidTurn;
-        let v = bidScore(this.game.hands[seat]);
-        if (v <= this.game.highestBid) v = 0;
-        const advanced = this.game.bid(seat, v);
-        appendLog(mustEl('ddz-log'), `<b>${SEAT_NAMES[seat]}</b> ${v === 0 ? '不叫' : `叫 <b>${v} 分</b>`}`);
-        this.audio.move();
-        if (advanced && this.game.playing) {
-          this.onLandlordDecided();
+  private deal() {
+    this.clear();
+    this.scene.setHand(this.game.hands[0], true);
+    el('ddz-move').textContent = '';
+    el('ddz-bottom').innerHTML = '<i class="back">✥</i>'.repeat(3);
+    this.log('新一局 · 发牌完毕');
+  }
+  private log(text: string) {
+    appendLog(el('ddz-log'), text);
+  }
+  private notice(msg: string) {
+    clearTimeout(this.noticeTimer);
+    el('ddz-notice').textContent = msg;
+    this.noticeTimer = window.setTimeout(() => (el('ddz-notice').textContent = ''), 1600);
+  }
+  private get turn() {
+    return this.game.phase === 'bid' ? this.game.bidTurn : this.game.turn;
+  }
+  private labels() {
+    const g = this.game;
+    for (const seat of [0, 1, 2]) {
+      const badge = el(`ddz-seat-${seat}`);
+      const bid = g.bids.find((b) => b.seat === seat);
+      const role = g.phase === 'bid' ? (bid ? (bid.value ? `${bid.value} 分` : '不叫') : '') : seat === g.landlordSeat ? '地主' : '农民';
+      badge.innerHTML = `${this.actors.name(seat) + (role ? `<em class="${role === '地主' ? 'land' : ''}">${role}</em>` : '')}<b>${g.hands[seat].length}</b>`;
+      badge.classList.toggle('active', this.turn === seat && g.phase !== 'over');
+    }
+    el('ddz-points').textContent = `底分 ${g.highestBid || '–'}　倍数 ×${g.result?.multiplier ?? 2 ** g.bombNum}`;
+  }
+  private advance(delay = 1050) {
+    if (!this.active || this.menu.open) return;
+    this.stop();
+    this.labels();
+    const g = this.game,
+      seat = this.turn,
+      bidding = g.phase === 'bid';
+    el('ddz-table').classList.toggle('long', g.rivalMove().length > 10);
+    el('ddz-bidbar').hidden = !bidding || seat !== 0;
+    el('ddz-actions').hidden = !this.ready;
+    el<HTMLButtonElement>('ddz-pass').disabled = !g.canPass(0);
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-bidbar button')) {
+      const value = +b.dataset.bid!;
+      b.disabled = value > 0 && value <= g.highestBid;
+    }
+    el('ddz-turn').hidden = g.phase === 'over';
+    if (g.phase === 'over') return;
+    if (!seat) this.drama.wait();
+    el('ddz-turn').textContent = seat
+      ? this.actors.name(seat) + (bidding ? ' 正在叫分…' : ' 正在思考…')
+      : bidding
+        ? '请叫分'
+        : g.canPass(0)
+          ? '轮到你压牌'
+          : '轮到你出牌';
+    if (seat) {
+      const generation = this.generation;
+      this.timer = window.setTimeout(async () => {
+        if (bidding) {
+          const value = bidScore(g.hands[seat]);
+          this.bid(value > g.highestBid ? value : 0);
+          return;
         }
-        this.advance();
-      }, 700);
-      return;
+        const state = g.snapshot();
+        let move: Move;
+        try {
+          move = this.auto && this.engine.ready() ? (await this.engine.decide(state, seat)).move : heuristicMove(state, seat);
+        } catch {
+          move = heuristicMove(state, seat);
+        }
+        if (generation !== this.generation) return;
+        const legal = g.legalMoves(seat);
+        if (!legal.some((m) => moveEquals(m, move))) move = legal[0];
+        this.commit(seat, this.match(move, seat));
+      }, delay);
     }
-
-    if (this.game.phase === 'play') {
-      this.renderAll();
-      const seat = this.game.turn;
-      if (seat === 0) {
-        this.busy = false;
-        this.syncActionButtons();
-        this.renderTurnPill('轮到你出牌');
-        return;
-      }
-      this.busy = true;
-      this.syncActionButtons();
-      this.renderTurnPill(`${SEAT_NAMES[seat]} 思考中…`);
-      window.setTimeout(() => {
-        if (seq !== this.seq) return;
-        this.runAiMove(seat, seq);
-      }, 650);
-      return;
-    }
-
-    // over
-    this.busy = false;
-    this.syncActionButtons();
-    this.renderTurnPill('对局结束');
-    this.renderResult();
   }
-
-  private async runAiMove(seat: number, seq: number): Promise<void> {
-    const state = this.game.snapshot();
-    let move: Move;
-    if (this.enginePref === 'auto' && this.engine.ready()) {
-      try {
-        const r = await this.engine.decide(state, seat);
-        move = r.move;
-      } catch {
-        move = heuristicMove(state, seat);
-      }
-    } else {
-      move = heuristicMove(state, seat);
+  private bid(value: number) {
+    const g = this.game,
+      seat = g.bidTurn;
+    const done = g.bid(seat, value);
+    const msg = value ? `${value} 分` : '不叫';
+    this.log(`${this.actors.name(seat)} · ${msg}`);
+    this.actors.say(seat, msg);
+    this.audio.move();
+    if (done && g.playing) {
+      this.log(`${this.actors.name(g.landlordSeat)} 成为地主`);
+      el('ddz-bottom').innerHTML = g.bottom
+        .map(
+          ({ code, suit }) =>
+            `<i class="${suit === 1 || suit === 3 || code === 30 ? 'red' : ''}">${ranks[code] ?? code}<br>${suits[suit] ?? ''}</i>`,
+        )
+        .join('');
+      this.scene.setHand(g.hands[0]);
+    } else if (done) {
+      this.notice('都不叫，重新发牌');
+      this.deal();
     }
-    if (seq !== this.seq) return;
-
-    this.applyAiMove(seat, move);
-    this.busy = false;
     this.advance();
   }
-
-  private applyAiMove(seat: number, move: Move): void {
-    if (move.length === 0) {
-      this.game.pass(seat);
-      this.shownPlayed[seat] = 'pass';
-      appendLog(mustEl('ddz-log'), `<b>${SEAT_NAMES[seat]}</b> 不出`);
-    } else {
-      const err = this.game.playCodes(seat, move);
-      if (err) {
-        // 理论不可达：AI 只从合法集合里选。兜底：不出。
-        this.game.pass(seat);
-        this.shownPlayed[seat] = 'pass';
-        appendLog(mustEl('ddz-log'), `<b>${SEAT_NAMES[seat]}</b> 不出`);
-      } else {
-        this.shownPlayed[seat] = [...move];
-        const info = getMoveType(move);
-        appendLog(mustEl('ddz-log'), `<b>${SEAT_NAMES[seat]}</b> ${this.moveText(move, info)}`);
-      }
-    }
-    this.audio.move();
+  private clear() {
+    this.resetGesture();
     this.selected.clear();
-    this.hintList = [];
-    this.hintIdx = -1;
-    this.renderAll();
+    this.hints = [];
+    this.cursor = 0;
   }
-
-  private onLandlordDecided(): void {
-    const ll = this.game.landlordSeat;
-    appendLog(mustEl('ddz-log'), `👑 <b>${SEAT_NAMES[ll]} 当地主</b> · 底分 <b>${this.game.highestBid}</b> 分，拿走 3 张底牌`);
+  private selection() {
+    this.drama.wait();
+    this.scene.select(this.selected);
+    this.audio.select();
   }
-
-  /* ══════════ 人类操作 ══════════ */
-
-  private humanBid(value: number): void {
-    if (this.game.phase !== 'bid' || this.game.bidTurn !== 0 || this.busy) return;
-    if (value !== 0 && value <= this.game.highestBid) return;
-    const advanced = this.game.bid(0, value);
-    appendLog(mustEl('ddz-log'), `<b>你</b> ${value === 0 ? '不叫' : `叫 <b>${value} 分</b>`}`);
-    this.audio.move();
-    mustEl('ddz-bidbar').classList.add('hidden');
-    if (advanced && this.game.playing) this.onLandlordDecided();
-    this.advance();
-  }
-
-  private humanPlay(): void {
-    if (this.game.phase !== 'play' || this.game.turn !== 0 || this.busy) return;
-    const cards: DdzCard[] = [];
-    for (const idx of this.selected) cards.push(this.game.hands[0][idx]);
-    if (cards.length === 0) {
-      this.audio.bad();
-      appendLog(mustEl('ddz-log'), '请先点选手牌');
-      return;
-    }
-    const err = this.game.play(0, cards);
-    if (err) {
-      this.audio.bad();
-      appendLog(mustEl('ddz-log'), `❌ ${err}`);
-      return;
-    }
-    const codes = cards.map((c) => c.code).sort((a, b) => a - b);
-    this.shownPlayed[0] = codes;
-    const info = getMoveType(codes);
-    appendLog(mustEl('ddz-log'), `<b>你</b> ${this.moveText(codes, info)}`);
-    this.audio.move();
-    this.afterHumanAction();
-  }
-
-  private humanPass(): void {
-    if (this.game.phase !== 'play' || this.game.turn !== 0 || this.busy) return;
-    if (!this.game.canPass(0)) {
-      this.audio.bad();
-      appendLog(mustEl('ddz-log'), '你正在领出，必须出牌');
-      return;
-    }
-    this.game.pass(0);
-    this.shownPlayed[0] = 'pass';
-    appendLog(mustEl('ddz-log'), '<b>你</b> 不出');
-    this.audio.move();
-    this.afterHumanAction();
-  }
-
-  private afterHumanAction(): void {
-    this.selected.clear();
-    this.hintList = [];
-    this.hintIdx = -1;
-    this.renderAll();
-    this.advance();
-  }
-
-  /** 提示：在合法走法里循环挑一个（先挑启发式最优），自动选中对应手牌 */
-  private hint(): void {
-    if (this.game.phase !== 'play' || this.game.turn !== 0 || this.busy) return;
-    const legal = this.game.legalMoves(0).filter((m) => m.length > 0);
-    if (legal.length === 0) {
-      this.audio.hint();
-      appendLog(mustEl('ddz-log'), '💡 没有能管上的牌，只能「不出」');
-      return;
-    }
-    if (this.hintList.length === 0) {
-      const first = heuristicMove(this.game.snapshot(), 0);
-      this.hintList = first.length > 0 ? [first, ...legal.filter((m) => !this.sameMove(m, first))] : [...legal];
-      this.hintIdx = -1;
-    }
-    this.hintIdx = (this.hintIdx + 1) % this.hintList.length;
-    const move = this.hintList[this.hintIdx];
-    this.selectByMove(move);
-    this.audio.hint();
-    appendLog(mustEl('ddz-log'), `💡 提示（${this.hintIdx + 1}/${this.hintList.length}）：${this.moveText(move, getMoveType(move))}`);
-    this.renderHand();
-    this.syncActionButtons();
-  }
-
-  private sameMove(a: Move, b: Move): boolean {
-    if (a.length !== b.length) return false;
-    const sa = [...a].sort((x, y) => x - y);
-    const sb = [...b].sort((x, y) => x - y);
-    return sa.every((v, i) => v === sb[i]);
-  }
-
-  /** 按走法牌值选中手中对应牌（同点数取未被选中的前几张） */
-  private selectByMove(move: Move): void {
-    this.selected.clear();
-    const need = new Map<number, number>();
-    for (const c of move) need.set(c, (need.get(c) ?? 0) + 1);
-    const hand = this.game.hands[0];
-    for (let i = 0; i < hand.length && need.size > 0; i++) {
-      const n = need.get(hand[i].code);
-      if (n !== undefined && n > 0) {
-        this.selected.add(i);
-        if (n === 1) need.delete(hand[i].code);
-        else need.set(hand[i].code, n - 1);
-      }
-    }
-  }
-
-  /* ══════════ 渲染 ══════════ */
-
-  private renderAll(): void {
-    this.renderHand();
-    this.renderBottom();
-    this.renderPlayed();
-    this.renderSeats();
-    this.renderInfo();
-    this.renderBidBar();
-    if (this.game.phase !== 'bid') this.syncActionButtons();
-    if (this.game.phase === 'over') this.renderTurnPill('对局结束');
-  }
-
-  /** 手牌：牌面来自雪碧图，大牌在左（与主流斗地主 App 一致） */
-  private renderHand(): void {
-    const wrap = mustEl('ddz-hand');
-    const hand = this.game.hands[0];
-    const dealt = this.dealAnim;
-    this.dealAnim = false;
-    const order = hand.map((_, i) => i).sort((a, b) => hand[b].code - hand[a].code || hand[b].suit - hand[a].suit);
-    wrap.innerHTML = '';
-    wrap.style.setProperty('--intervals', String(Math.max(1, hand.length - 1)));
-    order.forEach((i, pos) => {
-      const c = hand[i];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.idx = String(i);
-      btn.className = `ddz-card${this.selected.has(i) ? ' selected' : ''}`;
-      if (dealt) {
-        btn.classList.add('dealt');
-        btn.style.animationDelay = `${Math.min(pos * 22, 460)}ms`;
-      }
-      btn.setAttribute('aria-label', RANK_LABEL[c.code] ?? '手牌');
-      btn.setAttribute('aria-pressed', String(this.selected.has(i)));
-      this.applyCardBg(btn, c);
-      wrap.appendChild(btn);
+  private match(move: Move, seat: number) {
+    const rest = [...move];
+    return this.game.hands[seat].filter((c) => {
+      const i = rest.indexOf(c.code);
+      if (i < 0) return false;
+      rest.splice(i, 1);
+      return true;
     });
   }
-
-  /**
-   * 把一张牌贴到 cards.png 的对应格子上。
-   *
-   * 用百分比而不是像素：`background-size: 800% 700%` 让整张雪碧图正好是网格的
-   * 8×7 倍，每一格与元素同大小；`background-position` 的百分比相对
-   * (元素尺寸 - 图尺寸) 解析，所以第 n 格正好落在 n/(cols-1)。这样无论 CSS
-   * 把牌排成 62×93 的手牌、52×78 的出牌，还是窄屏的 40×60，贴图都自动对齐，
-   * JS 里不必再维护一份缩放系数。
-   */
-  private applyCardBg(el: HTMLElement, c: DdzCard): void {
-    const idx = this.sheetIndex(c);
-    const col = idx % SHEET_COLS;
-    const line = Math.floor(idx / SHEET_COLS);
-    el.style.backgroundImage = `url("${publicAssetUrl('games/ddz/cards.png')}")`;
-    el.style.backgroundRepeat = 'no-repeat';
-    el.style.backgroundSize = `${SHEET_COLS * 100}% ${SHEET_ROWS * 100}%`;
-    el.style.backgroundPosition = `${(col / (SHEET_COLS - 1)) * 100}% ${(line / (SHEET_ROWS - 1)) * 100}%`;
-  }
-
-  /**
-   * 牌在雪碧图里的**平铺序号**（0..53）。
-   *
-   * 必须与 gen-ddz-art.py 的打包顺序严格一致：脚本先按
-   * 黑桃 → 红心 → 梅花 → 方块 把 4×13 张牌依次排成一条线，再接上小王、大王，
-   * 然后按 8 列一行装箱。所以序号是「花色段 × 13 + 点数位」，
-   * 而**不是**「雪碧图行号 × 13 + 点数位」——雪碧图一行只有 8 格，
-   * 花色段和雪碧图行号根本不是一回事。搞混会让除黑桃外的每种花色都错位。
-   */
-  private sheetIndex(c: DdzCard): number {
-    if (c.code === 20) return SHEET_JOKER_SMALL;
-    if (c.code === 30) return SHEET_JOKER_BIG;
-    const suit = (SHEET_SUITS as readonly string[]).indexOf(SHEET_SUITS[c.suit] ?? 'spade');
-    const rank = (SHEET_RANKS as readonly string[]).indexOf(RANK_TO_SHEET[c.code] ?? 'A');
-    return (suit < 0 ? 0 : suit) * SHEET_RANKS.length + (rank < 0 ? 0 : rank);
-  }
-
-  /** 底牌：地主确定前是牌背，之后翻成真牌 */
-  private renderBottom(): void {
-    const wrap = mustEl('ddz-bottom');
-    wrap.innerHTML = '';
-    const revealed = this.game.landlordSeat >= 0;
-    for (const c of this.game.bottom) {
-      const el = document.createElement('div');
-      if (revealed) {
-        el.className = 'ddz-mini';
-        this.applyCardBg(el, c);
-      } else {
-        el.className = 'ddz-back';
+  private hint() {
+    if (!this.ready) return;
+    this.drama.wait();
+    if (!this.hints.length) {
+      const legal = this.game.legalMoves(0).filter((m) => m.length);
+      if (!legal.length) {
+        this.notice('没有能压上的牌');
+        return;
       }
-      wrap.appendChild(el);
+      const first = heuristicMove(this.game.snapshot(), 0);
+      this.hints = first.length ? [first, ...legal.filter((m) => !moveEquals(m, first))] : legal;
     }
+    const cards = this.match(this.hints[this.cursor++ % this.hints.length], 0);
+    this.selected.clear();
+    for (const c of cards) this.selected.add(this.game.hands[0].indexOf(c));
+    this.scene.select(this.selected);
+    this.audio.hint();
   }
-
-  private renderPlayed(): void {
-    for (const seat of [0, 1, 2] as const) {
-      const wrap = mustEl(`ddz-played-${seat}`);
-      const shown = this.shownPlayed[seat];
-      const fresh = shown !== null && shown !== this.lastPlayed[seat];
-      wrap.innerHTML = '';
-      if (shown === 'pass') {
-        const mark = document.createElement('div');
-        mark.className = 'ddz-pass-mark';
-        mark.textContent = '不出';
-        wrap.appendChild(mark);
-      } else if (shown && shown.length > 0) {
-        for (const code of shown) {
-          const el = document.createElement('div');
-          el.className = `ddz-mini${fresh ? ' just-played' : ''}`;
-          this.applyCardBg(el, { code, suit: this.suitFor(code) });
-          wrap.appendChild(el);
-        }
+  private play(pass = false) {
+    if (!this.ready) return;
+    this.drama.wait();
+    if (!pass && !this.selected.size) {
+      this.notice('请先选择手牌');
+      return;
+    }
+    this.commit(0, pass ? [] : this.game.hands[0].filter((_, i) => this.selected.has(i)));
+  }
+  private commit(seat: number, cards: DdzCard[]) {
+    const g = this.game;
+    const err = cards.length ? g.play(seat, cards) : g.pass(seat);
+    if (err) {
+      if (seat) {
+        this.notice(err);
+        this.log(err);
+        return;
       }
-      this.lastPlayed[seat] = shown;
+      this.audio.bad();
+      this.notice(err);
+      return;
+    }
+    this.clear();
+    this.drama.stopIdle();
+    el('ddz-notice').textContent = '';
+    const codes = cards.map((c) => c.code);
+    const type = getMoveType(codes).type;
+    this.log(`${this.actors.name(seat)} · ${types[type]} ${codes.map((c) => ranks[c] ?? c).join(' ')}`);
+    this.scene.show(seat, cards, type);
+    if (!seat) this.scene.setHand(g.hands[0]);
+    const special = !!g.result && seat === 0 && cards.length > 7;
+    if (!special) this.actors.act(seat, type, g.hands[seat].length);
+    if (cards.length) el('ddz-move').textContent = `${this.actors.name(seat)} · ${types[type]}`;
+    else if (!g.rivalMove().length) {
+      el('ddz-move').textContent = '';
+      this.scene.show(-1, [], 0);
+    }
+    if (special) this.audio.hint();
+    else if (type === 4 || type === 5) this.audio.capture();
+    else if (type) this.audio.move();
+    else this.audio.undo();
+    this.advance(type === 4 || type === 5 || type >= 8 ? 1650 : 1050);
+    this.drama.afterMove(g, seat, codes, type);
+    if (g.result) {
+      this.drama.interrupt();
+      Stats.add(g.result.deltas[0] > 0);
+      if (special) {
+        this.scene.closeup(el('ddz-closeup'));
+        for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-cast button')) b.disabled = true;
+        this.drama.showdown(g, cards.length, () => this.finish());
+      } else this.finish();
     }
   }
-
-  /** 出牌区的展示花色：按手里同点牌回填，没有就黑桃 */
-  private suitFor(code: number): number {
-    if (code === 20 || code === 30) return 0;
-    for (const c of this.game.hands[0]) {
-      if (c.code === code) return c.suit;
+  private finish() {
+    const r = this.game.result!;
+    const win = r.deltas[0] > 0;
+    for (const seat of [1, 2]) {
+      if (this.drama.isEating(seat)) continue;
+      if (r.deltas[seat] < 0) this.actors.shock(seat, true);
+      else this.actors.say(seat, '饮茶啦！');
     }
-    return 0;
-  }
-
-  private renderSeats(): void {
-    for (const seat of [0, 1, 2] as const) {
-      mustEl(`ddz-cnt-${seat}`).innerHTML = `<i>${this.game.hands[seat].length}</i>`;
-      const roleEl = mustEl(`ddz-role-${seat}`);
-      const isLl = this.game.landlordSeat >= 0 && seat === this.game.landlordSeat;
-      if (this.game.landlordSeat >= 0) {
-        roleEl.classList.remove('hidden');
-        roleEl.textContent = isLl ? '地主' : '农民';
-        roleEl.classList.toggle('farmer', !isLl);
-      } else {
-        roleEl.classList.add('hidden');
-      }
-      const head = mustEl(`ddz-seat-${seat}`).querySelector<HTMLElement>('.ddz-seat-head');
-      head?.querySelector('.ddz-crown')?.classList.toggle('hidden', !isLl);
-      // 轮到谁，谁的名牌发光
-      const isTurn = (this.game.phase === 'bid' && this.game.bidTurn === seat) || (this.game.phase === 'play' && this.game.turn === seat);
-      head?.classList.toggle('is-turn', isTurn);
-    }
-  }
-
-  private renderInfo(): void {
-    const side = mustEl('ddz-side');
-    if (this.game.phase === 'bid') {
-      side.textContent = '叫分中';
-    } else if (this.game.landlordSeat >= 0) {
-      side.textContent = this.game.landlordSeat === 0 ? '你是地主 👑' : '你是农民';
-    }
-    mustEl('ddz-base').textContent = this.game.highestBid > 0 ? `${this.game.highestBid} 分` : '—';
-    const mult = 2 ** this.game.bombNum;
-    mustEl('ddz-mult').textContent = `×${mult}`;
-    const big = mustEl('ddz-mult-big');
-    if (big.textContent !== `×${mult}`) {
-      big.textContent = `×${mult}`;
-      // 倍数变了就弹一下，炸弹翻倍玩家不容易漏看
-      const box = mustEl('ddz-multiplier');
-      box.classList.remove('pop');
-      void box.offsetWidth;
-      box.classList.add('pop');
-    }
-    if (this.game.phase === 'over' && this.game.result) {
-      const d = this.game.result.deltas[0];
-      const scoreEl = mustEl('ddz-score');
-      scoreEl.textContent = `${d > 0 ? '+' : ''}${d} 分`;
-      scoreEl.style.color = d > 0 ? 'var(--accent-ink)' : d < 0 ? 'var(--danger)' : 'var(--muted)';
-    } else {
-      mustEl('ddz-score').textContent = '—';
-    }
-  }
-
-  private renderResult(): void {
-    const r = this.game.result;
-    if (!r) return;
-    const banner = mustEl('ddz-result');
-    const humanWon = (r.landlordSeat === 0 && r.winnerSide === 'landlord') || (r.landlordSeat !== 0 && r.winnerSide === 'farmers');
-    const d = r.deltas[0];
-    const extras: string[] = [];
-    if (r.spring) extras.push('🌸 春天 ×2');
-    if (r.antiSpring) extras.push('🌱 反春 ×2');
-    if (r.bombNum > 0) extras.push(`💣 炸弹 ${r.bombNum} 次`);
-    banner.innerHTML =
-      `<b>${humanWon ? '🎉 你赢了！' : '😵 你输了…'}</b> ` +
-      `${d > 0 ? '+' : ''}${d} 分 · 底分 ${r.baseScore} × 倍数 ×${r.multiplier}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
-    banner.classList.remove('hidden');
-    banner.classList.toggle('lose', !humanWon);
-    if (humanWon) this.audio.win();
+    if (win) this.audio.win();
     else this.audio.lose();
-    Stats.add(humanWon);
+    const banner = el('ddz-result');
+    banner.innerHTML =
+      '<strong>' +
+      (win ? '你赢了' : '惜败') +
+      '　' +
+      (win ? '+' : '') +
+      r.deltas[0] +
+      ' 分</strong>' +
+      (r.winnerSide === 'landlord' ? '地主' : '农民') +
+      '胜 · 底分 ' +
+      r.baseScore +
+      ' × ' +
+      r.multiplier +
+      (r.spring ? ' · 春天' : r.antiSpring ? ' · 反春' : '') +
+      '<br>' +
+      r.deltas.map((v, i) => this.actors.name(i) + (v > 0 ? ' +' : ' ') + v).join('　') +
+      '<br><button class="primary">再来一局</button>';
+    banner.querySelector('button')!.onclick = () => {
+      if (!this.drama.keepPlayers) this.pair = shuffle(cast.map((_, i) => i)).slice(0, 2);
+      this.newGame();
+    };
+    banner.hidden = false;
+    banner.animate(
+      [
+        { opacity: 0, scale: 0.7 },
+        { opacity: 1, scale: 1 },
+      ],
+      { delay: 900, duration: 350, fill: 'backwards' },
+    );
   }
-
-  private renderTurnPill(text: string): void {
-    mustEl('ddz-turn').textContent = text;
-  }
-
-  private renderBidBar(): void {
-    const bar = mustEl('ddz-bidbar');
-    const show = this.game.phase === 'bid' && this.game.bidTurn === 0;
-    bar.classList.toggle('hidden', !show);
-    // 叫分阶段倍数还没有意义，整列让位给叫分条
-    mustEl('ddz-center').classList.toggle('bidding', this.game.phase === 'bid');
-
-    if (!show) return;
-    this.renderTurnPill('该你叫分');
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('#ddz-bidbar [data-bid]')) {
-      const v = Number(btn.dataset.bid);
-      btn.disabled = v !== 0 && v <= this.game.highestBid;
-    }
-  }
-
-  private syncActionButtons(): void {
-    const playing = this.game.phase === 'play' && this.game.turn === 0 && !this.busy;
-    const playBtn = mustEl<HTMLButtonElement>('ddz-play');
-    const passBtn = mustEl<HTMLButtonElement>('ddz-pass');
-    const hintBtn = mustEl<HTMLButtonElement>('ddz-hint');
-    playBtn.disabled = !playing;
-    hintBtn.disabled = !playing;
-    passBtn.disabled = !playing || !this.game.canPass(0);
-  }
-
-  private moveText(move: Move, info: MoveInfo): string {
-    const name = TYPE_NAME[info.type] ?? '牌型';
-    const cards = move.map((c) => RANK_LABEL[c] ?? String(c)).join('');
-    const extra = info.len !== undefined ? `×${info.len}` : '';
-    return `${name}${extra} <b>${cards}</b>`;
-  }
-
-  /* ══════════ 引擎 UI ══════════ */
-
-  private setEngineLoad(pct: number, text: string): void {
-    mustEl('ddz-engine-bar').style.width = `${pct}%`;
-    mustEl('ddz-engine-state').textContent = 'AI 模型加载中…';
-    mustEl('ddz-engine-pct').textContent = `${pct}%`;
-    mustEl('ddz-engine-note').textContent = text;
-  }
-
-  private showEngineLoad(on: boolean): void {
-    this.loadingFlag = on;
-    mustEl('ddz-engine-load').classList.toggle('hidden', !on);
-    if (on) this.setEngineLoad(0, '开始下载模型…');
-  }
-
-  private syncEngineUI(): void {
-    const note = mustEl('ddz-engine-note');
-    note.textContent =
-      this.nnReady === true
-        ? 'DouZero 模型已就绪：对手由神经网络驱动。'
-        : this.nnReady === false
-          ? '模型不可用：当前为内置牌理 AI（棋力较弱）；刷新页面可重试。'
-          : '模型加载中：先用内置牌理应战，加载完成后自动切换。';
-  }
-
 }

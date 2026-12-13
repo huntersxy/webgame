@@ -38,7 +38,7 @@ export const games = {
     cover: othello,
     load: () => import('../games/othello/page'),
   },
-  ddz: { title: '斗地主', category: '纸牌游戏', description: '经典三人，智斗地主', cover: ddz, load: () => import('../games/ddz/page') },
+  ddz: { title: '斗地主', category: '纸牌游戏', description: '茶楼三人场，横屏开局', cover: ddz, load: () => import('../games/ddz/page') },
   go: { title: '围棋', category: '棋类对弈', description: '方寸之间，围地争先', cover: go, load: () => import('../games/go/page') },
   junqi: {
     title: '军棋',
