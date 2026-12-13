@@ -11,6 +11,7 @@ import { type ActLine, motionOf, type Pose, type PoseLine, SmallTalk, counter, s
 import type { DdzGame } from './game';
 import { castSheetUrls, type MotionStyle, type PoseKey, poseSlot } from './pose-map';
 import type { Move } from './rules';
+import { buildSettlementStory, type SettlementSummary, sweepEatLine } from './settlement';
 import './tea-break.css';
 
 const sheets = [pose0, pose1, pose2, pose3, pose4, pose5];
@@ -576,7 +577,7 @@ export class TeaBreak {
     });
     this.film.after(6680, () => {
       cut('eat');
-      sub.textContent = '……';
+      sub.textContent = sweepEatLine(id);
       for (let i = 0; i < 3; i++) {
         const bite = () => paint(star, id, 'bite', 'snack');
         if (i) this.film.after(i * 1280, bite);
@@ -603,5 +604,75 @@ export class TeaBreak {
     };
     mustEl('ddz-skip').onclick = () => this.endFilm?.();
     this.film.after(10500, () => this.endFilm?.());
+  }
+  specialEnd(g: DdzGame, summary: SettlementSummary, _winnerSeat: number, count: number, finish: () => void) {
+    if (summary.cinematic === 'sweep') {
+      this.showdown(g, count, finish);
+      return;
+    }
+    const beats = buildSettlementStory(
+      g,
+      summary,
+      (s) => this.id(s),
+      (s) => this.actors.name(s),
+    );
+    if (beats.length === 0) {
+      finish();
+      return;
+    }
+    const screen = mustEl<HTMLDialogElement>('ddz-cg');
+    const star = mustEl('ddz-star');
+    const sub = mustEl('ddz-sub');
+    const title = mustEl('ddz-cg-title');
+    screen.dataset.theme = summary.cinematic ?? 'bomb';
+
+    const playBeat = (idx: number) => {
+      const beat = beats[idx];
+      screen.dataset.shot = beat.shot;
+      title.textContent = beat.title;
+      sub.textContent = beat.line;
+      if (beat.speakerSeat > 0) {
+        const sid = this.id(beat.speakerSeat);
+        if (beat.pose === 'shock') {
+          delete star.dataset.pose;
+          delete star.dataset.motion;
+          this.actors.portrait(star, sid);
+          star.style.backgroundPositionY = '100%';
+        } else if (beat.pose) {
+          star.style.backgroundPositionY = '';
+          paint(star, sid, beat.pose, beat.motion ?? 'rest');
+        }
+      }
+      if (beat.sfx) this.audio[beat.sfx]();
+    };
+
+    playBeat(0);
+    screen.showModal();
+
+    let offset = 0;
+    for (let i = 0; i < beats.length; i++) {
+      if (i > 0) {
+        const beatIdx = i;
+        this.film.after(offset, () => playBeat(beatIdx));
+      }
+      offset += beats[i].durationMs;
+    }
+
+    this.endFilm = () => {
+      this.endFilm = undefined;
+      this.film.cancel();
+      screen.close();
+      screen.removeAttribute('data-shot');
+      screen.removeAttribute('data-theme');
+      star.style.backgroundPositionY = '';
+      mustEl('ddz-closeup').replaceChildren();
+      finish();
+    };
+    screen.oncancel = (e) => {
+      e.preventDefault();
+      this.endFilm?.();
+    };
+    mustEl('ddz-skip').onclick = () => this.endFilm?.();
+    this.film.after(offset, () => this.endFilm?.());
   }
 }

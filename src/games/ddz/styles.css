@@ -397,6 +397,7 @@ body:has(#view-ddz.active) {
   color: #946b50;
 }
 #ddz-result {
+  z-index: 8;
   top: 48%;
   transform: translate(-50%, -50%);
   width: min(88cqw, 780px);
@@ -407,8 +408,54 @@ body:has(#view-ddz.active) {
 }
 #ddz-result strong {
   display: block;
-  font-size: 5cqh;
+  font-size: 4.5cqh;
   color: #962f17;
+}
+.ddz-special-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7cqh;
+  margin: 0.9cqh 0 0.7cqh;
+}
+.ddz-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25cqh 1.15cqh;
+  border-radius: 999px;
+  font-size: max(11px, 1.9cqh);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+}
+.ddz-badge.gold {
+  background: linear-gradient(#ffe79e, #efc264);
+  color: #6b290b;
+  border-color: #c2842c;
+}
+.ddz-badge.crimson {
+  background: linear-gradient(#ef6d50, #b3271e);
+  color: #fff6dc;
+  border-color: #821811;
+}
+.ddz-badge.emerald {
+  background: linear-gradient(#358c73, #1a5b48);
+  color: #ebfff7;
+  border-color: #134436;
+}
+.ddz-badge.indigo {
+  background: linear-gradient(#5c528e, #373061);
+  color: #f2efff;
+  border-color: #29234b;
+}
+.ddz-flavor {
+  margin-bottom: 0.8cqh;
+  padding: 0.55cqh 1.2cqh;
+  border-radius: 1cqh;
+  background: #f6ddb1;
+  color: #6b3019;
+  font-size: max(12px, 2.05cqh);
+  font-weight: 600;
 }
 #ddz-result button {
   margin-top: 1.6cqh;

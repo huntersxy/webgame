@@ -203,7 +203,8 @@
   background-position: right;
   animation: tea-rack 3.9s both;
 }
-#ddz-cg:not([data-shot="bet"]) .cg-buns {
+#ddz-cg:not([data-shot="bet"]) .cg-buns,
+#ddz-cg[data-theme]:not([data-theme="sweep"]) .cg-buns {
   display: none;
 }
 #ddz-cg[data-shot="cards"] #ddz-star {
@@ -266,6 +267,35 @@
 #ddz-cg[data-shot="eat"] .cg-room {
   animation: tea-eat-room 4s both;
   filter: blur(0.36dvh);
+}
+#ddz-cg[data-shot="verdict"] #ddz-star {
+  animation: tea-dolly 1.5s ease-out both;
+}
+#ddz-cg[data-shot="verdict"] .cg-room {
+  filter: blur(0.32dvh) brightness(0.86);
+}
+#ddz-cg[data-theme="rocket"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #ff634722 18%, #220802b8);
+}
+#ddz-cg[data-theme="bomb"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #ffa23228 18%, #280a02b0);
+}
+#ddz-cg[data-theme="spring"]::before,
+#ddz-cg[data-theme="anti_spring"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #ffe58826 20%, #1c1205aa);
+}
+#ddz-cg[data-theme="counter_single"]::before,
+#ddz-cg[data-theme="narrow_edge"]::before,
+#ddz-cg[data-theme="tiny_finish"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #66e0b822 18%, #101618ad);
+}
+#ddz-cg[data-theme="unplayed_bomb"]::before,
+#ddz-cg[data-theme="one_card_short"]::before {
+  background: radial-gradient(ellipse at 50% 45%, #b197fc22 18%, #151024ad);
+}
+#ddz-cg[data-theme="rocket"][data-shot="cards"] .cg-speed,
+#ddz-cg[data-theme="bomb"][data-shot="cards"] .cg-speed {
+  filter: drop-shadow(0 0 1.4dvh #ff9238);
 }
 .cg-script {
   position: absolute;

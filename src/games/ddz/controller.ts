@@ -9,6 +9,7 @@ import { aiBid, bidScore, type DecisionTrace, heuristicMove, heuristicMoveWithTr
 import { TeaTable, ranks, suits } from './scene';
 import { Actors, cast, types } from './actors';
 import { gestures } from './gestures';
+import { cardLabel, evaluateSettlement, type SettlementSummary } from './settlement';
 import { TeaBreak } from './tea-break';
 
 export class DoudizhuController {
@@ -423,14 +424,14 @@ export class DoudizhuController {
     this.log(`${this.actors.name(seat)} · ${types[type]} ${codes.map((c) => ranks[c] ?? c).join(' ')}`);
     this.scene.show(seat, cards, type);
     if (!seat) this.scene.setHand(g.hands[0]);
-    const special = !!g.result && seat === 0 && cards.length > 7;
-    if (!special) this.actors.act(seat, type, g.hands[seat].length);
+    const sweepBet = !!g.result && seat === 0 && cards.length > 7;
+    if (!sweepBet) this.actors.act(seat, type, g.hands[seat].length);
     if (cards.length) el('ddz-move').textContent = `${this.actors.name(seat)} · ${types[type]}`;
     else if (!g.rivalMove().length) {
       el('ddz-move').textContent = '';
       this.scene.show(-1, [], 0);
     }
-    if (special) this.audio.hint();
+    if (sweepBet) this.audio.hint();
     else if (type === 4 || type === 5) this.audio.capture();
     else if (type) this.audio.move();
     else this.audio.undo();
@@ -444,11 +445,23 @@ export class DoudizhuController {
     if (g.result) {
       this.drama.interrupt();
       Stats.add(g.result.deltas[0] > 0);
-      if (special) {
+      const summary = evaluateSettlement(g, seat, codes, (s) => this.actors.name(s));
+      if (summary.badges.length > 0) {
+        const tagText = summary.badges.map((b) => b.label).join(' · ');
+        this.log(`特殊结算 · ${tagText}`);
+        console.info('[DDZ 特殊结算]', {
+          headline: summary.headline,
+          cinematic: summary.cinematic,
+          badges: summary.badges,
+        });
+      }
+      if (summary.cinematic) {
         this.scene.closeup(el('ddz-closeup'));
-        for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-cast button')) b.disabled = true;
-        this.drama.showdown(g, cards.length, () => this.finish());
-      } else this.finish();
+        if (summary.cinematic === 'sweep') {
+          for (const b of document.querySelectorAll<HTMLButtonElement>('#ddz-cast button')) b.disabled = true;
+        }
+        this.drama.specialEnd(g, summary, seat, cards.length, () => this.finish(summary, true));
+      } else this.finish(summary, false);
     }
   }
   private logThink(seat: number, state: DdzState, move: Move, trace: DecisionTrace) {
@@ -479,7 +492,7 @@ export class DoudizhuController {
     }
     console.groupEnd();
   }
-  private finish() {
+  private finish(summary?: SettlementSummary, afterCg = false) {
     const r = this.game.result!;
     const win = r.deltas[0] > 0;
     for (const seat of [1, 2]) {
@@ -489,8 +502,6 @@ export class DoudizhuController {
     }
     if (win) this.audio.win();
     else this.audio.lose();
-    const cardLabel = ({ code, suit }: DdzCard) =>
-      suit < 0 ? (code === 30 ? '大王' : '小王') : `${suits[suit] ?? ''}${ranks[code] ?? code}`;
     for (const seat of [2, 1]) {
       const cards = [...this.game.hands[seat]].reverse();
       this.log(`${this.actors.name(seat)} 亮牌 · ${cards.length ? cards.map(cardLabel).join(' ') : '已出完'}`);
@@ -510,14 +521,16 @@ export class DoudizhuController {
         return `<div class="ddz-reveal-row"><div class="ddz-reveal-head"><span>${this.actors.name(seat)}<em class="${role === '地主' ? 'land' : ''}">${role}</em></span><b>${cards.length ? `剩 ${cards.length} 张` : '头游'}</b></div>${cardsHtml}</div>`;
       })
       .join('');
+    const badgesHtml = summary?.badges.length
+      ? `<div class="ddz-special-badges">${summary.badges
+          .map((b) => `<span class="ddz-badge ${b.tone}" title="${b.detail}">${b.label}</span>`)
+          .join('')}</div>${summary.flavor ? `<div class="ddz-flavor">${summary.flavor}</div>` : ''}`
+      : '';
+    const titleText = summary?.headline ?? (win ? '你赢了' : '惜败');
     const banner = el('ddz-result');
     banner.innerHTML =
-      '<strong>' +
-      (win ? '你赢了' : '惜败') +
-      '　' +
-      (win ? '+' : '') +
-      r.deltas[0] +
-      ' 分</strong>' +
+      `<strong>${titleText}　${win ? '+' : ''}${r.deltas[0]} 分</strong>` +
+      badgesHtml +
       (r.winnerSide === 'landlord' ? '地主' : '农民') +
       '胜 · 底分 ' +
       r.baseScore +
@@ -538,7 +551,7 @@ export class DoudizhuController {
         { opacity: 0, scale: 0.7 },
         { opacity: 1, scale: 1 },
       ],
-      { delay: 900, duration: 350, fill: 'backwards' },
+      { delay: afterCg ? 120 : 900, duration: 350, fill: 'backwards' },
     );
   }
 }
