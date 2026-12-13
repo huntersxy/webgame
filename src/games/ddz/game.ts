@@ -64,8 +64,19 @@ export function newDeck(): DdzCard[] {
   return deck;
 }
 
+/** 密码学均匀随机 [0, 1)，消除浏览器伪随机数序列偏差 */
+export function cryptoRandom(): number {
+  const c = globalThis.crypto;
+  if (c?.getRandomValues) {
+    const buf = new Uint32Array(1);
+    c.getRandomValues(buf);
+    return buf[0] / 4294967296;
+  }
+  return Math.random();
+}
+
 /** Fisher–Yates 洗牌（返回新数组） */
-export function shuffle<T>(arr: T[], rng: () => number = Math.random): T[] {
+export function shuffle<T>(arr: T[], rng: () => number = cryptoRandom): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -119,7 +130,7 @@ export class DdzGame {
 
   private readonly rng: () => number;
 
-  constructor(rng: () => number = Math.random) {
+  constructor(rng: () => number = cryptoRandom) {
     this.rng = rng;
     this.deal();
   }

@@ -2,10 +2,10 @@ import type { AudioEngine } from '../../shared/ui/audio';
 import { appendLog } from '../../shared/ui/format';
 import { Stats } from '../../shared/ui/stats';
 import { mustEl as el } from '../../shared/ui/dom';
-import { DdzGame, type DdzCard, shuffle } from './game';
+import { cryptoRandom, DdzGame, type DdzCard, shuffle } from './game';
 import { type Move, getMoveType, moveEquals } from './rules';
 import { DouzeroEngine } from './douzero';
-import { bidScore, heuristicMove } from './heuristic';
+import { aiBid, heuristicMove } from './heuristic';
 import { TeaTable, ranks, suits } from './scene';
 import { Actors, cast, types } from './actors';
 import { gestures } from './gestures';
@@ -281,8 +281,7 @@ export class DoudizhuController {
       const generation = this.generation;
       this.timer = window.setTimeout(async () => {
         if (bidding) {
-          const value = bidScore(g.hands[seat]);
-          this.bid(value > g.highestBid ? value : 0);
+          this.bid(aiBid(g.hands[seat], g.highestBid, cryptoRandom));
           return;
         }
         const state = g.snapshot();

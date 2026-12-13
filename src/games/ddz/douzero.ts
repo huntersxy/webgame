@@ -24,8 +24,7 @@ export const DDZ_MODEL_BYTES = {
   landlord_down: 6_061_463,
 } as const;
 
-export const DDZ_TOTAL_BYTES =
-  DDZ_MODEL_BYTES.landlord + DDZ_MODEL_BYTES.landlord_up + DDZ_MODEL_BYTES.landlord_down;
+export const DDZ_TOTAL_BYTES = DDZ_MODEL_BYTES.landlord + DDZ_MODEL_BYTES.landlord_up + DDZ_MODEL_BYTES.landlord_down;
 
 export type DdzRole = 'landlord' | 'landlord_up' | 'landlord_down';
 
@@ -63,10 +62,7 @@ export class DouzeroEngine {
   private failure: string | null = null;
   private warming: Promise<boolean> | null = null;
   private nextId = 1;
-  private readonly pending = new Map<
-    number,
-    { resolve: (r: DdzDecideResult) => void; reject: (e: Error) => void }
-  >();
+  private readonly pending = new Map<number, { resolve: (r: DdzDecideResult) => void; reject: (e: Error) => void }>();
 
   ready(): boolean {
     return this.readyFlag;
@@ -128,46 +124,44 @@ export class DouzeroEngine {
   private progressCb: ((loaded: number, total: number, label: string) => void) | null = null;
   private resolveWarm: ((ok: boolean) => void) | null = null;
 
-  private async doWarmUp(
-    onProgress?: (loaded: number, total: number, label: string) => void,
-  ): Promise<boolean> {
+  private async doWarmUp(onProgress?: (loaded: number, total: number, label: string) => void): Promise<boolean> {
     this.progressCb = onProgress ?? null;
     try {
-      // 主线程预取三个模型（走运行时 CacheFirst 缓存），带字节进度
+      // 主线程并行预取三个模型（走运行时 CacheFirst 缓存），带字节进度
       const roles: DdzRole[] = ['landlord', 'landlord_up', 'landlord_down'];
-      const buffers = {} as Record<DdzRole, ArrayBuffer>;
-      let loaded = 0;
       const total = DDZ_TOTAL_BYTES;
+      let loaded = 0;
 
-      for (const role of roles) {
-        const resp = await fetch(modelUrl(role));
-        if (!resp.ok) throw new Error(`模型下载失败（HTTP ${resp.status}）：${role}`);
-        const len = Number(resp.headers.get('content-length')) || DDZ_MODEL_BYTES[role];
-        const reader = resp.body?.getReader();
-        if (!reader) {
-          buffers[role] = await resp.arrayBuffer();
-          loaded += len;
-          onProgress?.(loaded, total, `下载 ${role}.onnx`);
-          continue;
-        }
-        const chunks: Uint8Array[] = [];
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          loaded += value.byteLength;
-          onProgress?.(Math.min(loaded, total), total, `下载 ${role}.onnx`);
-        }
-        const buf = new Uint8Array(
-          chunks.reduce((s, c) => s + c.byteLength, 0),
-        );
-        let off = 0;
-        for (const c of chunks) {
-          buf.set(c, off);
-          off += c.byteLength;
-        }
-        buffers[role] = buf.buffer;
-      }
+      const entries = await Promise.all(
+        roles.map(async (role) => {
+          const resp = await fetch(modelUrl(role));
+          if (!resp.ok) throw new Error(`模型下载失败（HTTP ${resp.status}）：${role}`);
+          const len = Number(resp.headers.get('content-length')) || DDZ_MODEL_BYTES[role];
+          const reader = resp.body?.getReader();
+          if (!reader) {
+            const buf = await resp.arrayBuffer();
+            loaded += len;
+            onProgress?.(Math.min(loaded, total), total, `下载 ${role}.onnx`);
+            return [role, buf] as const;
+          }
+          const chunks: Uint8Array[] = [];
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.byteLength;
+            onProgress?.(Math.min(loaded, total), total, `下载 ${role}.onnx`);
+          }
+          const buf = new Uint8Array(chunks.reduce((s, c) => s + c.byteLength, 0));
+          let off = 0;
+          for (const c of chunks) {
+            buf.set(c, off);
+            off += c.byteLength;
+          }
+          return [role, buf.buffer] as const;
+        }),
+      );
+      const buffers = Object.fromEntries(entries) as Record<DdzRole, ArrayBuffer>;
 
       // 建 Worker，转移所有权递送模型（零拷贝），等待会话就绪
       const w = this.ensureWorker();
@@ -183,11 +177,7 @@ export class DouzeroEngine {
             landlord_down: buffers.landlord_down,
           },
         } satisfies DdzWorkerRequest,
-        [
-          buffers.landlord,
-          buffers.landlord_up,
-          buffers.landlord_down,
-        ] as Transferable[],
+        [buffers.landlord, buffers.landlord_up, buffers.landlord_down] as Transferable[],
       );
       return await done;
     } catch (err) {
