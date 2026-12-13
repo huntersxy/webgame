@@ -179,7 +179,6 @@ footer .icon { width: 25px; height: 25px; color: #799ad2; }
   right: max(16px, env(safe-area-inset-right));
   box-shadow: var(--shadow);
 }
-body:not(:has(#view-home.active)) #pwa-update { display: none; }
 #records {
   position: fixed;
   margin: auto;

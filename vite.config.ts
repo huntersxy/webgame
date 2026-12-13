@@ -15,7 +15,9 @@ const crossOriginIsolationHeaders = {
 
 // 按需缓存游戏资源与共享运行时。模型、WASM 与 SWF 在首次使用时才下载。
 const RUNTIME_DIRS = ['games', 'runtimes'];
-const runtimeAssetPattern = /\/(?:games|runtimes)\//;
+const engineAssetPattern = /\/(?:runtimes\/|games\/.+\.(?:onnx|wasm|data|swf|bin)$)/i;
+const gameAssetPattern = /\/games\//;
+const ddzPosePattern = /\/assets\/c\d+_s\d+-[^/]+\.webp$/i;
 
 const pwaIcons = [
   { src: 'app/icons/pwa-192.png', sizes: '192x192', type: 'image/png' },
@@ -50,6 +52,31 @@ const NOT_WORTH_COMPRESSING = /\.(png|jpe?g|gif|webp|avif|ico|m4a|mp3|ogg|woff2?
  *    .br/.gz，一并按同一模式删除；先删后压、先压后删两种顺序都覆盖）。
  * ② closeBundle：落盘后的兜底扫描，把 dist/assets 里残存的同类文件补删掉。
  */
+/**
+ * 为入口文档、Service Worker 脚本与清单禁止强缓存，避免本地预览或代理服务器
+ * 缓存旧版 `sw.js` / `index.html` 导致用户被锁死在历史版本。
+ */
+function noCacheEntryDocs(): Plugin {
+  const ENTRY = /^\/(?:$|index\.html|sw\.js|manifest\.webmanifest)(?:\?|$)/;
+  const attach = (middlewares: {
+    use: (fn: (req: { url?: string }, res: { setHeader: (k: string, v: string) => void }, next: () => void) => void) => void;
+  }) => {
+    middlewares.use((req, res, next) => {
+      if (req.url && ENTRY.test(req.url)) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      next();
+    });
+  };
+  return {
+    name: 'no-cache-entry-docs',
+    configureServer(server) {
+      attach(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      attach(server.middlewares);
+    },
+  };
+}
+
 function dropInertOrtWasm(): Plugin {
   const INERT = /(^|\/)ort-wasm-simd-threaded[^/]*\.(?:wasm|mjs|js)(?:\.(?:br|gz))?$/;
   let assetsDir = path.resolve('dist', 'assets');
@@ -119,7 +146,7 @@ export default defineConfig({
     }),
     VitePWA({
       strategies: 'generateSW',
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       injectRegister: null,
       manifestFilename: 'manifest.webmanifest',
       // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/shared/assets/ 里带哈希的
@@ -128,7 +155,8 @@ export default defineConfig({
         id: '/',
         name: '汐兮雨的小鱼池',
         short_name: '小鱼池',
-        description: '免注册、无广告、可离线运行的网页游戏平台：五子棋、围棋、中国象棋、黑白棋、军棋与休闲小游戏，AI 全部在浏览器本地计算。',
+        description:
+          '免注册、无广告、可离线运行的网页游戏平台：五子棋、围棋、中国象棋、黑白棋、军棋与休闲小游戏，AI 全部在浏览器本地计算。',
         lang: 'zh-CN',
         dir: 'ltr',
         start_url: '/',
@@ -142,12 +170,14 @@ export default defineConfig({
         icons: pwaIcons,
       },
       workbox: {
-        // 预缓存应用外壳：HTML / JS / CSS / SVG / 图片。
+        // 预缓存应用外壳：HTML / JS / CSS / SVG / 核心图片。
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         globIgnores: [
           '**/*.map',
           'sw.js',
           'workbox-*.js',
+          // 斗地主 36 张台词动作图集已带内容哈希，走按需 CacheFirst，不阻塞 SW 安装与版本切换。
+          'assets/c*_s*.webp',
           // 这四个会被插件**自动**加入预缓存（manifest.icons 里声明的图标 + manifest
           // 本身），glob 再匹配一次就会各来一遍。这里显式挡掉，保证清单零重复。
           ...pwaIcons.map(({ src }) => src),
@@ -160,10 +190,21 @@ export default defineConfig({
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: false,
+        skipWaiting: true,
         runtimeCaching: [
           {
-            urlPattern: runtimeAssetPattern,
+            // 带内容哈希的斗地主专属立绘图集：首访缓存，换版自动生成新哈希 URL。
+            urlPattern: ddzPosePattern,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pond-ddz-poses',
+              expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // 按版本路径管理的重型引擎二进制（ONNX / WASM / NNUE / SWF）
+            urlPattern: engineAssetPattern,
             handler: 'CacheFirst',
             options: {
               cacheName: 'pond-engine-assets',
@@ -172,10 +213,20 @@ export default defineConfig({
             },
           },
           {
+            // 未带哈希的游戏牌面/配置资源：离线走缓存，在线自动后台校验刷新
+            urlPattern: gameAssetPattern,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'pond-game-assets',
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // 音频（恶魔主题 BGM 3.2MB、斗地主牌桌 BGM 2.1MB）：
-            // 只在真正播放时缓存，不占安装流量
+            // 离线优先，在线静默校验更新
             urlPattern: /\.(m4a|mp3)$/i,
-            handler: 'CacheFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'pond-media',
               expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
@@ -189,6 +240,7 @@ export default defineConfig({
 
     // ── 死资产剔除：ort-wasm 兜底拷贝（约 20MB），详见函数注释 ──
     dropInertOrtWasm(),
+    noCacheEntryDocs(),
   ],
   server: {
     port: 5173,
