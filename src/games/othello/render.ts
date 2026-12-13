@@ -1,3 +1,4 @@
+import { paperLayer, pencilGrid, pencilStone } from '../pencil';
 /* ────────────────────────────────────────────────────────────
  *  render.ts — 黑白棋棋盘渲染（Canvas 2D）
  *
@@ -43,15 +44,7 @@ export interface OthRenderState {
   flipping: number[];
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+const paper = paperLayer();
 
 /**
  * 棋盘格中心。
@@ -64,22 +57,7 @@ export function centerOf(index: number): { x: number; y: number } {
 }
 
 function drawBoardBack(ctx: CanvasRenderingContext2D): void {
-  const g = ctx.createLinearGradient(0, 0, SIZE, SIZE);
-  g.addColorStop(0, '#0f5132');
-  g.addColorStop(0.5, '#0b6b3a');
-  g.addColorStop(1, '#084d2a');
-  ctx.fillStyle = g;
-  roundRect(ctx, 0, 0, SIZE, SIZE, 20);
-  ctx.fill();
-
-  // 网格线
-  ctx.strokeStyle = 'rgba(0,0,0,.55)';
-  ctx.lineWidth = 1.6;
-  for (let i = 0; i <= 8; i++) {
-    const p = PAD + i * GAP;
-    ctx.beginPath(); ctx.moveTo(PAD, p); ctx.lineTo(SIZE - PAD, p); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(p, PAD); ctx.lineTo(p, SIZE - PAD); ctx.stroke();
-  }
+  pencilGrid(ctx, PAD, GAP, 9, 2.3, '#195f53');
   // 四个星位（黑白棋传统标记）
   ctx.fillStyle = 'rgba(0,0,0,.6)';
   for (const [x, y] of [[2, 2], [6, 2], [2, 6], [6, 6]]) {
@@ -97,40 +75,23 @@ function drawDisc(
   color: OthDisc,
   squash = 1,
 ): void {
-  const rx = R * squash;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,.5)';
-  ctx.shadowBlur = 9;
-  ctx.shadowOffsetY = 3;
-  const g = ctx.createRadialGradient(cx - rx * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
-  if (color === 1) {
-    g.addColorStop(0, '#6e6e6e');
-    g.addColorStop(0.45, '#232323');
-    g.addColorStop(1, '#000');
-  } else {
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.7, '#eaeaea');
-    g.addColorStop(1, '#b9b9b9');
-  }
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, Math.max(1.5, rx), R, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  const r = R * 36 / 29;
+  const rx = Math.max(2, r * squash);
+  ctx.drawImage(pencilStone(color), cx-rx, cy-r, rx*2, r*2);
 }
 
 export function renderOth(canvas: HTMLCanvasElement, state: OthRenderState): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, SIZE, SIZE);
-  drawBoardBack(ctx);
+  paper(ctx, SIZE, SIZE, 'mint', drawBoardBack);
 
   // 合法落点提示（人类回合 + 开启显示）
   if (state.showLegal && !state.over && !state.thinking) {
     for (const i of state.legal) {
       const c = centerOf(i);
       ctx.save();
-      ctx.fillStyle = state.turn === 1 ? 'rgba(255,255,255,.28)' : 'rgba(0,0,0,.28)';
+      ctx.fillStyle = state.turn === 1 ? '#21595299' : '#fffce5dd';
       ctx.beginPath();
       ctx.arc(c.x, c.y, R * 0.34, 0, Math.PI * 2);
       ctx.fill();

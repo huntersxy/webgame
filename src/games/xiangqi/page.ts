@@ -1,3 +1,4 @@
+import './styles.css';
 import { boardPage, type GameModule } from '../../app/game';
 import { XiangqiController } from './controller';
 import view from './view.html?raw';

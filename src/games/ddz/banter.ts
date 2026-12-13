@@ -1,11 +1,24 @@
+import type { MotionStyle, PoseKey } from './pose-map';
+
 // 角色映射：0 DeepSeek · 1 Gemini · 2 Claude · 3 GPT · 4 Qwen · 5 GLM
 // 每组话题由特定「发言方」起头，并按「接话方」身份给出完全不同的回应与专属动作。
 export type AnimPose = 'peek' | 'tease' | 'smug' | 'nap' | 'snack' | 'sip' | 'chat_gossip' | 'chat_think' | 'chat_cheer';
-export type Pose = AnimPose | 'bite' | 'chew';
+export type Pose = PoseKey | 'bite' | 'chew';
 
 export interface ActLine {
   text: string;
   action: AnimPose;
+}
+
+export interface PoseLine {
+  text: string;
+  pose: PoseKey;
+  motion: MotionStyle;
+}
+
+export function motionOf(action: AnimPose): MotionStyle {
+  if (action === 'nap' || action === 'snack' || action === 'sip' || action === 'peek' || action === 'tease') return action;
+  return 'rest';
 }
 
 interface Topic {
@@ -367,7 +380,7 @@ const topicsBySpeaker: Record<number, Topic[]> = {
 
 export class SmallTalk {
   private remainingBySpeaker = new Map<number, number[]>();
-  next(speakerId: number, responderId: number): { speak: ActLine; reply: ActLine } {
+  next(speakerId: number, responderId: number): { speak: PoseLine; reply: PoseLine } {
     let pool = this.remainingBySpeaker.get(speakerId);
     const list = topicsBySpeaker[speakerId] ?? topicsBySpeaker[0];
     if (!pool?.length) {
@@ -378,8 +391,8 @@ export class SmallTalk {
     const topic = list[index];
     const reply = topic.replies[responderId] ?? Object.values(topic.replies)[0];
     return {
-      speak: { text: topic.text, action: topic.action },
-      reply,
+      speak: { text: topic.text, pose: `s${index}` as PoseKey, motion: motionOf(topic.action) },
+      reply: { text: reply.text, pose: `r_${speakerId}_${index}` as PoseKey, motion: motionOf(reply.action) },
     };
   }
 }
@@ -465,9 +478,9 @@ export function counter(table: HTMLElement, seat: number, mark: string) {
   prop.animate(
     [
       { transform: 'scale(.25)', opacity: 0 },
-      { transform: `translate(${dir * 10}vw,-12dvh) scale(1.15) rotate(${dir * 65}deg)`, opacity: 1, offset: 0.43 },
-      { transform: `translate(${dir * 27}vw,27dvh) scale(2.9) rotate(${dir * 325}deg)`, opacity: 1, offset: 0.83 },
-      { transform: `translate(${dir * 27}vw,27dvh) scale(4) rotate(${dir * 360}deg)`, opacity: 0 },
+      { transform: `translate(${dir * 10}cqw,-12cqh) scale(1.15) rotate(${dir * 65}deg)`, opacity: 1, offset: 0.43 },
+      { transform: `translate(${dir * 27}cqw,27cqh) scale(2.9) rotate(${dir * 325}deg)`, opacity: 1, offset: 0.83 },
+      { transform: `translate(${dir * 27}cqw,27cqh) scale(4) rotate(${dir * 360}deg)`, opacity: 0 },
     ],
     { duration: 780, easing: 'ease-in' },
   ).onfinish = () => prop.remove();

@@ -1,3 +1,4 @@
+import '../pencil.css';
 import { boardPage, type GameModule } from '../../app/game';
 import { OthelloController } from './controller';
 import view from './view.html?raw';

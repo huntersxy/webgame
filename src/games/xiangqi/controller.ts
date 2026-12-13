@@ -375,7 +375,7 @@ export class XiangqiController {
         ? `depth${res.depth}+Q${res.qd ?? cfg.qd} · 节点 <b>${res.nodes.toLocaleString()}</b> · ${res.ms}ms · 评估 <b>${ev}</b>`
         : `depth${res.depth} · 节点 <b>${res.nodes.toLocaleString()}</b> · ${res.ms}ms${bookTag} · 评估 <b>${ev}</b>`;
       setStats(mustEl('x-think-stats'), `✅ <b>${who}·${cfg.name}</b> ${detail}${engineName}${boost}<br>主变：${pvStr}`);
-      appendLog(mustEl('x-think-log'), `🧠 depth<b>${res.depth}</b> · 节点${res.nodes.toLocaleString()} · ${res.ms}ms · 评估${ev} · 选<b>${moveStr(m)}</b>${engineName}${res.boosted ? ' · <span style="color:#ff6b6b">劣势加深</span>' : ''}<br><span class="cand">主变 ${pvStr}</span><br><span class="cand">${topStr}</span>`);
+      appendLog(mustEl('x-think-log'), `🧠 depth<b>${res.depth}</b> · 节点${res.nodes.toLocaleString()} · ${res.ms}ms · 评估${ev} · 选<b>${moveStr(m)}</b>${engineName}${res.boosted ? ' · <span style="color:#c5415b">劣势加深</span>' : ''}<br><span class="cand">主变 ${pvStr}</span><br><span class="cand">${topStr}</span>`);
 
       this.pushMove(m);
       this.afterMove(m);
@@ -521,7 +521,10 @@ export class XiangqiController {
   }
 
   private updatePanel(): void {
-    mustEl('xiangqi-turn').textContent = this.over ? '对局结束' : `轮到 ${this.turn === 'r' ? '红方' : '黑方'} 走棋${this.check ? ' · 将军！' : ''}${this.mode === 'aivai' ? ' · AI互搏中' : ''}${this.god ? ' · 神附体👇' : ''}`;
+    const turnEl = mustEl('xiangqi-turn');
+    turnEl.classList.toggle('red', !this.over && this.turn === 'r');
+    turnEl.dataset.over = String(this.over);
+    turnEl.textContent = this.over ? '对局结束' : `轮到 ${this.turn === 'r' ? '红方' : '黑方'} 走棋${this.check ? ' · 将军！' : ''}${this.mode === 'aivai' ? ' · AI互搏中' : ''}${this.god ? ' · 神附体👇' : ''}`;
     mustEl('x-steps').textContent = String(Math.floor(this.hist.length / 2) + 1);
     const modeTag = this.mode === 'aivai' ? '🤖互搏' : (this.thinking ? 'AI 思考中…' : (this.godThinking ? '👇神算中…' : '行棋中'));
     mustEl('x-status').textContent = this.over ? (`胜者：${this.winner === 'draw' ? '和棋' : (this.winner === 'r' ? '红' : '黑')}`) : (`${this.turn === 'r' ? '红' : '黑'}方${modeTag}${this.check ? '（将军）' : ''}`);
@@ -583,7 +586,7 @@ export class XiangqiController {
       applyDemonTheme('x', this.level, this.audio);
       const cfg = LEVEL_CONFIG[this.level];
       setStats(mustEl('x-think-stats'), `难度切换 → <b>${cfg.name}</b> · depth${cfg.depth}+Q${cfg.qd}`);
-      appendLog(mustEl('x-think-log'), `⚙️ 难度切换 → <b>${cfg.name}</b> depth${cfg.depth}+Q${cfg.qd}${this.level === 4 ? ' · <span style="color:#ff6b6b">恶魔全开，不求你能赢</span>' : ''}`);
+      appendLog(mustEl('x-think-log'), `⚙️ 难度切换 → <b>${cfg.name}</b> depth${cfg.depth}+Q${cfg.qd}${this.level === 4 ? ' · <span style="color:#c5415b">恶魔全开，不求你能赢</span>' : ''}`);
       this.syncEngineUI();
       this.updatePanel();
     });

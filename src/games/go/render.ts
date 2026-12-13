@@ -1,3 +1,4 @@
+import { paperLayer, pencilGrid, pencilStone } from '../pencil';
 /* ────────────────────────────────────────────────────────────
  *  render.ts — Canvas rendering for the Go board
  *  围棋棋盘渲染器：只负责画，不持有任何棋局状态。
@@ -109,17 +110,11 @@ export class GoRenderer {
   private originX = 0;   // 左上角第一个交点的逻辑坐标
   private originY = 0;
   private cell = 1;      // 相邻交点间距
-  private gridW = 0;     // 网格区边长 = cell * (size - 1)
   private stoneR = 1;
   private starR = 3;
   private gridLineW = 1;
-  private borderLineW = 2;
   private labelFont = 12;
-  private spritePad = 0; // 棋子贴图内为投影预留的空白
 
-  // ── 棋子贴图缓存：径向渐变 + 投影只画一次，之后逐帧 drawImage ──
-  private blackSprite: HTMLCanvasElement | null = null;
-  private whiteSprite: HTMLCanvasElement | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -130,7 +125,7 @@ export class GoRenderer {
   setSize(size: number): void {
     if (size !== this.size) {
       this.size = size;
-      this.ready = false; // 路数变了：几何与棋子贴图都要重建
+      this.ready = false; // 路数变了：重算网格几何
     }
     this.sync();
   }
@@ -153,98 +148,32 @@ export class GoRenderer {
     this.ready = true;
   }
 
-  /** 按 cssSize + size 重算网格几何，并重建棋子贴图 */
+  /** 按 cssSize + size 重算网格几何 */
   private layout(): void {
     const n = this.size;
     const s = this.cssSize;
     // 四边等宽留白：网格天然居中且保持正方形；左/下这段留白正好放坐标标签。
     // 留白随画布缩放，但夹在一个区间里：太小放不下「19」，太大棋盘就瘪了。
-    const pad = clamp(s * 0.055, 16, 34);
+    const pad = clamp(s * (n === 9 ? 0.097 : 0.08), 24, 60);
     this.pad = pad;
     this.originX = pad;
     this.originY = pad;
 
     const gw = s - pad * 2;
     this.cell = n > 1 ? gw / (n - 1) : gw;
-    this.gridW = this.cell * (n - 1);
 
     // 线宽随格子缩放：19 路要细、9 路要粗，边界线再加粗一档
     this.gridLineW = clamp(this.cell * 0.042, 0.9, 1.4);
-    this.borderLineW = this.gridLineW * 2.2;
     this.stoneR = this.cell * 0.46; // 需求：半径 ≈ 0.46 格
     this.starR = clamp(this.cell * 0.115, 2, 4.6);
     this.labelFont = clamp(Math.min(pad * 0.62, this.cell * 0.46), 9, 15);
-    this.spritePad = Math.ceil(this.stoneR * 0.72) + 2; // 容纳 shadowBlur + 向下偏移
-
-    this.blackSprite = this.makeStoneSprite(1);
-    this.whiteSprite = this.makeStoneSprite(2);
   }
 
-  /** 离屏画一枚棋子（含渐变与投影），之后每帧只 drawImage，指针移动也不会有渐变分配开销 */
-  private makeStoneSprite(color: GoStone): HTMLCanvasElement | null {
-    const r = this.stoneR;
-    const side = (r + this.spritePad) * 2;
-    const cv = document.createElement('canvas');
-    cv.width = Math.max(2, Math.round(side * this.dpr));
-    cv.height = cv.width;
-    const c = cv.getContext('2d');
-    if (!c) return null;
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); // 贴图按 DPR 绘制，drawImage 时再缩回 CSS 尺寸
-    const cx = r + this.spritePad;
-    const cy = cx;
+  private readonly paper = paperLayer();
 
-    // 投影：轻微向下偏移，让棋子从木纹上「浮」起来
-    c.save();
-    c.shadowColor = 'rgba(48,30,5,.42)';
-    c.shadowBlur = r * 0.5;
-    c.shadowOffsetY = Math.max(1, r * 0.14);
-    const g = c.createRadialGradient(cx - r * 0.34, cy - r * 0.38, r * 0.12, cx, cy, r * 1.05);
-    if (color === 1) {
-      g.addColorStop(0, '#8a8a8a');
-      g.addColorStop(0.32, '#3a3a3a');
-      g.addColorStop(0.72, '#141414');
-      g.addColorStop(1, '#000');
-    } else {
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.5, '#f7f7f4');
-      g.addColorStop(0.82, '#e2e0d8');
-      g.addColorStop(1, '#bfbcb1');
-    }
-    c.fillStyle = g;
-    c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
-    c.restore();
-
-    // 描边：黑子压一圈深边、白子用淡灰边，保证两种子都能和暖木色分开
-    c.lineWidth = Math.max(0.6, r * 0.06);
-    c.strokeStyle = color === 1 ? 'rgba(0,0,0,.5)' : 'rgba(150,146,136,.6)';
-    c.beginPath(); c.arc(cx, cy, r - c.lineWidth * 0.5, 0, TAU); c.stroke();
-
-    // 黑子左上柔光高光；白子右下内阴影，做出亚光棋子的体积感
-    if (color === 1) {
-      const h = c.createRadialGradient(cx - r * 0.3, cy - r * 0.36, 0, cx - r * 0.3, cy - r * 0.36, r * 0.66);
-      h.addColorStop(0, 'rgba(255,255,255,.5)');
-      h.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = h;
-    } else {
-      const sh = c.createRadialGradient(cx + r * 0.3, cy + r * 0.34, r * 0.04, cx + r * 0.3, cy + r * 0.34, r * 0.92);
-      sh.addColorStop(0, 'rgba(120,115,100,.26)');
-      sh.addColorStop(1, 'rgba(120,115,100,0)');
-      c.fillStyle = sh;
-    }
-    c.beginPath(); c.arc(cx, cy, r * 0.98, 0, TAU); c.fill();
-    return cv;
-  }
-
-  /** 画一枚棋子（贴图不可用时退化成纯色圆） */
   private drawStone(ctx: CanvasRenderingContext2D, color: GoStone, cx: number, cy: number): void {
-    const sprite = color === 1 ? this.blackSprite : this.whiteSprite;
-    const body = (this.stoneR + this.spritePad) * 2;
-    if (sprite) {
-      ctx.drawImage(sprite, cx - body / 2, cy - body / 2, body, body);
-      return;
-    }
-    ctx.fillStyle = color === 1 ? '#111' : '#f4f2ec';
-    ctx.beginPath(); ctx.arc(cx, cy, this.stoneR, 0, TAU); ctx.fill();
+    const r = this.stoneR * 36 / 29;
+    ctx.drawImage(pencilStone(color), cx-r, cy-r, r*2, r*2);
   }
 
   /** 画一帧。纯函数式：状态全从参数来，不读内部对局状态。 */
@@ -258,7 +187,6 @@ export class GoRenderer {
     const cell = this.cell;
     const ox = this.originX;
     const oy = this.originY;
-    const grid = this.gridW;
     const stones = state.stones;
     const total = n * n;
 
@@ -266,33 +194,12 @@ export class GoRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, s, s);
 
-    // 1) 木质底色：沿用五子棋/象棋的暖木渐变；不画木纹线，保持干净的平面观感
-    const wood = ctx.createLinearGradient(0, 0, s, s);
-    wood.addColorStop(0, '#eec983');
-    wood.addColorStop(0.5, '#dfae5c');
-    wood.addColorStop(1, '#c68f3e');
-    roundRect(ctx, 0, 0, s, s, clamp(s * 0.03, 10, 18));
-    ctx.fillStyle = wood;
-    ctx.fill();
-
-    // 2) 网格线
-    ctx.strokeStyle = 'rgba(60,35,5,.85)';
-    ctx.lineWidth = this.gridLineW;
-    ctx.beginPath();
-    for (let k = 0; k < n; k++) {
-      const p = ox + k * cell;
-      const q = oy + k * cell;
-      ctx.moveTo(ox, q); ctx.lineTo(ox + grid, q);
-      ctx.moveTo(p, oy); ctx.lineTo(p, oy + grid);
-    }
-    ctx.stroke();
-
-    // 3) 外框线：稍粗一圈
-    ctx.lineWidth = this.borderLineW;
-    ctx.strokeRect(ox, oy, grid, grid);
+    this.paper(ctx, s, s, 'wood', layer => {
+      pencilGrid(layer, ox, cell, n, this.gridLineW, '#74452f');
+    }, n);
 
     // 4) 星位
-    ctx.fillStyle = '#3c2305';
+    ctx.fillStyle = '#603a2e';
     for (const [sx, sy] of starPoints(n)) {
       if (sx >= n || sy >= n) continue;
       ctx.beginPath(); ctx.arc(ox + sx * cell, oy + sy * cell, this.starR, 0, TAU); ctx.fill();
@@ -300,15 +207,15 @@ export class GoRenderer {
 
     // 5) 坐标标签：列 A..T（跳过 I）在底部、行号 1..N 沿左侧向上递增
     //    （围棋惯例：左下角是 A1，所以第 y 行的行号是 size - y）
-    ctx.fillStyle = 'rgba(96,64,22,.62)';
+    ctx.fillStyle = '#794529';
     ctx.font = `${this.labelFont}px system-ui`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const labY = s - this.pad * 0.5;
+    const labY = s - this.pad * 0.56;
     for (let x = 0; x < n; x++) {
       ctx.fillText(COL_LABELS[x] ?? String(x + 1), ox + x * cell, labY);
     }
-    const labX = this.pad * 0.5;
+    const labX = this.pad * 0.56;
     for (let y = 0; y < n; y++) {
       ctx.fillText(String(n - y), labX, oy + y * cell);
     }

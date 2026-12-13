@@ -770,8 +770,9 @@ export class GoController {
     const set = (id: string, text: string): void => {
       mustEl(id).textContent = text;
     };
-    const turnName = this.board.toMove === 1 ? '黑方' : '白方';
     const turn = mustEl('go-turn');
+    const turnName = this.board.toMove === 1 ? '黑方' : '白方';
+    turn.dataset.turn = this.over ? 'over' : String(this.board.toMove);
     if (this.over) turn.textContent = '对局结束';
     else if (this.mode === 'ai') turn.textContent = this.board.toMove === this.human ? `轮到你（${this.human === 1 ? '黑' : '白'}）` : `AI（${turnName}）思考中`;
     else turn.textContent = `轮到 ${turnName} 落子`;

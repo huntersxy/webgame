@@ -16,6 +16,8 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
     id: number;
     x: number;
     y: number;
+    rawX: number;
+    rawY: number;
     start: number;
     end: number;
     before: Set<number>;
@@ -23,6 +25,8 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
   } | null = null;
   let lastTap = -1,
     stamp = 0;
+  const pt = (e: PointerEvent) =>
+    canvas.closest('#ddz-table')?.classList.contains('rotated') ? { x: e.clientY, y: -e.clientX } : { x: e.clientX, y: e.clientY };
   function restore(before: Set<number>) {
     selected.clear();
     for (const i of before) selected.add(i);
@@ -31,12 +35,13 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
   function sweep(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId || !actions.ready()) return;
     const { start, before } = drag;
-    const dx = Math.abs(e.clientX - drag.x),
-      up = drag.y - e.clientY;
+    const p = pt(e);
+    const dx = Math.abs(p.x - drag.x),
+      up = drag.y - p.y;
     if (drag.mode === 'pending') {
       if (up > 8 && up > dx * 0.8) {
         drag.mode = 'carry';
-        scene.beginCarry(start, drag.x, drag.y);
+        scene.beginCarry(start, drag.rawX, drag.rawY);
       } else if (dx > 9 && dx > Math.abs(up)) drag.mode = 'select';
       else return;
     }
@@ -64,12 +69,15 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
       return;
     }
     canvas.setPointerCapture(e.pointerId);
+    const p = pt(e);
     drag = {
       id: e.pointerId,
       start,
       end: -1,
-      x: e.clientX,
-      y: e.clientY,
+      x: p.x,
+      y: p.y,
+      rawX: e.clientX,
+      rawY: e.clientY,
       before: new Set(selected),
       mode: selected.has(start) ? 'pending' : 'select',
     };
@@ -85,7 +93,7 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
       scene.endCarry();
       return;
     }
-    const dy = e.clientY - y;
+    const dy = pt(e).y - y;
     if (mode === 'carry') {
       if (scene.dropReady()) actions.play();
       scene.endCarry();

@@ -1,3 +1,5 @@
+import { landscape, track } from './landscape';
+import { grain, paperLayer } from '../pencil';
 /* ────────────────────────────────────────────────────────────
  *  junqi/render.ts — 军棋棋盘与棋子渲染
  *
@@ -69,87 +71,12 @@ function fiveStar(ctx: CanvasRenderingContext2D, x: number, y: number, R: number
   ctx.closePath();
 }
 
-/** 铁路：深色基线 + 浅色枕木（垂直于线路等距分布） */
-function drawRailwayFixed(ctx: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }): void {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  ctx.strokeStyle = '#5c6b63';
-  ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  ctx.strokeStyle = '#eef2ee';
-  ctx.lineWidth = 1.6;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const ties = Math.max(2, Math.floor(len / 9));
-  for (let k = 0; k <= ties; k++) {
-    const t = k / ties;
-    const cx = a.x + dx * t;
-    const cy = a.y + dy * t;
-    ctx.beginPath();
-    ctx.moveTo(cx - nx * 3, cy - ny * 3);
-    ctx.lineTo(cx + nx * 3, cy + ny * 3);
-    ctx.stroke();
-  }
-}
+const paper = paperLayer();
 
-export function renderJunqi(canvas: HTMLCanvasElement, st: JunqiRenderState): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, JQ_W, JQ_H);
+function drawMap(ctx: CanvasRenderingContext2D, flipView: boolean): void {
+  landscape(ctx, JQ_W, (py(5) + py(6)) / 2, [px(0), px(2), px(4)]);
 
-  // 底色（军绿纸面，带轻微纵向渐变）
-  const bg = ctx.createLinearGradient(0, 0, 0, JQ_H);
-  bg.addColorStop(0, '#edf0e9');
-  bg.addColorStop(1, '#e6ebe2');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, JQ_W, JQ_H);
-
-  // 楚河汉界式河流带
-  const ry0 = py(5) + 20;
-  const ry1 = py(6) - 20;
-  const rg = ctx.createLinearGradient(0, ry0, 0, ry1);
-  rg.addColorStop(0, '#c3dcec');
-  rg.addColorStop(1, '#a8cde6');
-  ctx.fillStyle = rg;
-  ctx.fillRect(26, ry0, JQ_W - 52, ry1 - ry0);
-  ctx.strokeStyle = 'rgba(255,255,255,.6)';
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  for (let k = 0; k < 7; k++) {
-    const wx = 60 + k * 78;
-    const wy = ry0 + 14 + (k % 2) * 22;
-    ctx.beginPath();
-    ctx.arc(wx, wy, 11, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(43,95,143,.5)';
-  ctx.font = 'bold 15px "Kaiti SC", STKaiti, KaiTi, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('天 堑 河 流', JQ_W / 2, (ry0 + ry1) / 2);
-
-  // 三座木板桥（在连线之下，供铁路横跨）
-  const bridgeNodes: Array<[number, number]> = [[5, 0], [5, 2], [5, 4]];
-  for (const [, c] of bridgeNodes) {
-    const bx = px(c);
-    ctx.beginPath();
-    ctx.roundRect(bx - 13, ry0 - 3, 26, ry1 - ry0 + 6, 5);
-    ctx.fillStyle = '#dccfa8';
-    ctx.fill();
-    ctx.strokeStyle = '#a8946a';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-    // 桥板横纹
-    ctx.strokeStyle = 'rgba(139,118,80,.5)';
-    ctx.lineWidth = 1;
-    for (let k = 1; k <= 4; k++) {
-      const yy = ry0 + ((ry1 - ry0) * k) / 5;
-      ctx.beginPath(); ctx.moveTo(bx - 11, yy); ctx.lineTo(bx + 11, yy); ctx.stroke();
-    }
-  }
-
-  // 连线：公路单线，铁路深色基线 + 枕木
+  // 连线：公路与铁路共用规则中的邻接表
   const drawn = new Set<string>();
   const edges: Array<{ a: { x: number; y: number }; b: { x: number; y: number }; rail: boolean }> = [];
   for (let i = 0; i < ROWS * COLS; i++) {
@@ -157,48 +84,56 @@ export function renderJunqi(canvas: HTMLCanvasElement, st: JunqiRenderState): vo
       const key = i < e.to ? `${i}-${e.to}` : `${e.to}-${i}`;
       if (drawn.has(key)) continue;
       drawn.add(key);
-      const a = dnode(i, st.flipView);
-      const b = dnode(e.to, st.flipView);
+      const a = dnode(i, flipView);
+      const b = dnode(e.to, flipView);
       edges.push({ a, b, rail: e.rail });
     }
   }
   // 先公路后铁路，保证铁路压在公路上
-  for (const e of edges) {
-    if (e.rail) continue;
-    ctx.strokeStyle = '#97a49b';
-    ctx.lineWidth = 1.7;
-    ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
-  }
-  for (const e of edges) {
-    if (e.rail) drawRailwayFixed(ctx, e.a, e.b);
-  }
+  for (const e of edges) if (!e.rail) track(ctx, e.a, e.b, false);
+  for (const e of edges) if (e.rail) track(ctx, e.a, e.b, true);
 
   // 节点：普通点 / 行营圆 / 大本营方
   for (let i = 0; i < ROWS * COLS; i++) {
-    const { x, y } = dnode(i, st.flipView);
+    const { x, y } = dnode(i, flipView);
     if (isCamp(i)) {
       ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2);
-      ctx.fillStyle = '#f6f8f4'; ctx.fill();
-      ctx.strokeStyle = '#8fa096'; ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fffbe7'; ctx.fill();
+      ctx.strokeStyle = '#478969'; ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2);
+      ctx.strokeStyle = '#aecb8e'; ctx.lineWidth = 1.5; ctx.stroke();
     } else if (isHQ(i)) {
       ctx.beginPath();
       ctx.roundRect(x - 18, y - 18, 36, 36, 7);
-      ctx.fillStyle = '#f3efdf'; ctx.fill();
-      ctx.strokeStyle = '#a0977c'; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = '#ffe49b'; ctx.fill();
+      ctx.strokeStyle = '#b47839'; ctx.lineWidth = 1.6; ctx.stroke();
     } else {
-      ctx.beginPath(); ctx.arc(x, y, 3.4, 0, Math.PI * 2);
-      ctx.fillStyle = '#7c8b83'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#42675b'; ctx.fill();
+      ctx.strokeStyle = '#fffbe6'; ctx.lineWidth = 1.6; ctx.stroke();
     }
   }
-  ctx.font = '9px system-ui';
-  ctx.fillStyle = '#9a9078';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '11px Kuaile, system-ui';
+  ctx.fillStyle = '#82572d';
   for (const s of ['b', 'r'] as const) {
     for (const h of HQS[s]) {
-      const { x, y } = dnode(h, st.flipView);
-      ctx.fillText('大本营', x, y + (rowOf(h) <= 5 ? -26 : 26));
+      const { x, y } = dnode(h, flipView);
+      ctx.fillText('大本营', x, y + (y < JQ_H / 2 ? -26 : 26));
     }
   }
+
+}
+
+export function renderJunqi(canvas: HTMLCanvasElement, st: JunqiRenderState): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, JQ_W, JQ_H);
+
+  paper(ctx, JQ_W, JQ_H, 'meadow', layer => drawMap(layer, st.flipView), Number(st.flipView));
+  ctx.lineCap = 'round';
 
   // 摆阵阶段：己方半场空位虚线圈
   if (st.setup) {
@@ -323,13 +258,17 @@ function drawTile(
   ctx.shadowOffsetY = scale > 1 ? 4 : 2.5;
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - h / 2, w, h, 7 * scale);
-  ctx.fillStyle = faceDown ? (red ? '#e2c7c2' : '#c2d3e4') : (red ? '#fdeeed' : '#e8f1fa');
+  ctx.fillStyle = faceDown ? (red ? '#f05750' : '#4276dc') : (red ? '#fff3df' : '#eff7ff');
   ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.clip();
+  grain(ctx, x-w/2, y-h/2, w, h);
   ctx.restore();
   // 边框
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - h / 2, w, h, 7 * scale);
-  ctx.strokeStyle = red ? '#d9483b' : '#3b82c4';
+  ctx.strokeStyle = red ? '#bd3937' : '#2955b5';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.textAlign = 'center';
@@ -339,12 +278,12 @@ function drawTile(
     ctx.beginPath();
     ctx.roundRect(x - w / 2 + 4.5, y - h / 2 + 4.5, w - 9, h - 9, 5);
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = red ? 'rgba(177,58,47,.5)' : 'rgba(43,95,143,.5)';
+    ctx.strokeStyle = '#ffec96';
     ctx.lineWidth = 1.1;
     ctx.stroke();
     ctx.setLineDash([]);
-    fiveStar(ctx, x, y, 8.5);
-    ctx.fillStyle = red ? '#a03a30' : '#2f5a86';
+    fiveStar(ctx, x, y, 10.5);
+    ctx.fillStyle = red ? '#ffe675' : '#ffe675';
     ctx.fill();
   } else {
     ctx.beginPath();
@@ -352,8 +291,8 @@ function drawTile(
     ctx.strokeStyle = red ? 'rgba(217,72,59,.3)' : 'rgba(59,130,196,.3)';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = red ? '#b13a2f' : '#2b5f8f';
-    ctx.font = `bold ${Math.round(14 * scale)}px "PingFang SC","Microsoft YaHei",system-ui`;
+    ctx.fillStyle = red ? '#b52f32' : '#2149a1';
+    ctx.font = `bold ${Math.round(17 * scale)}px Kuaile,"PingFang SC","Microsoft YaHei",system-ui`;
     ctx.fillText(p.type, x, y + 1);
   }
   if (selected) {

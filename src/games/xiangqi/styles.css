@@ -1,0 +1,152 @@
+/* ── Xiangqi: 现实木盘 + 手工裁切纸片棋子 ── */
+
+#view-xiangqi .canvas-holder {
+  background: radial-gradient(circle at 24% 18%, #f9fcff 0%, #ecf4ff 70%, #e3efff 100%);
+  border: 1.5px dashed #bfd5f7;
+  border-radius: 18px;
+  padding: 10px;
+}
+
+#view-xiangqi #xiangqi-canvas {
+  width: 100%;
+  max-width: min(100%, var(--board-width, 560px));
+  aspect-ratio: 560 / 620;
+  border-radius: 14px;
+  box-shadow:
+    0 6px 0 #7b4e2426,
+    0 12px 26px #2d446e26;
+}
+
+/* 回合状态胶囊：附带迷你纸片棋子标记 */
+#xiangqi-turn {
+  gap: 8px;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+#xiangqi-turn::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 44% 56% 48% 52%;
+  flex: none;
+  background: #f6f8fb;
+  border: 1.8px solid #1e2a3d;
+  box-shadow: 0 1px 2px #1e2a3d33;
+}
+
+#xiangqi-turn.red::before {
+  background: #fff9ee;
+  border-color: #bd2020;
+  box-shadow: 0 1px 2px #bd202033;
+}
+
+#xiangqi-turn[data-over='true'] {
+  background: #fff6d9;
+  color: #794d18;
+  box-shadow: inset 0 0 0 1px #f3d27a;
+}
+
+#xiangqi-turn[data-over='true']::before {
+  background: #ffe8a3;
+  border-color: #c88618;
+}
+
+/* 执红/执黑分段按钮徽标 */
+#x-color button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+#x-color button::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 46% 54% 44% 56%;
+  flex: none;
+}
+
+#x-color button[data-v='r']::before {
+  background: #fff9ee;
+  border: 1.6px solid #bd2020;
+}
+
+#x-color button[data-v='b']::before {
+  background: #f6f8fb;
+  border: 1.6px solid #1e2a3d;
+}
+
+#xiangqi-engine-load {
+  border: 1px dashed #a9c5f5;
+  background: #f3f8ff;
+}
+
+#xiangqi-engine-load .el-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #406fe024;
+  animation: xq-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes xq-pulse {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.7;
+  }
+}
+
+#xiangqi-result {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff4d6 100%);
+  border: 1.5px solid #f2cf78;
+  color: var(--ink);
+  box-shadow: 0 3px 0 #e6c16744;
+  font-size: 15px;
+  animation: arrive 0.25s ease-out;
+}
+
+#x-demon-profile {
+  border: 1px solid #f6ccd3;
+}
+
+#x-demon-profile .demon-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  background: var(--danger);
+  color: #fff;
+  vertical-align: 1px;
+}
+
+@media (min-width: 901px) {
+  #view-xiangqi #xiangqi-canvas {
+    --board-width: min(560px, calc(var(--available) * 560 / 620));
+  }
+}
+
+@media (max-width: 580px) {
+  #view-xiangqi .canvas-holder {
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  #view-xiangqi #xiangqi-canvas {
+    border-radius: 10px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
+  #view-xiangqi .canvas-holder {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  #view-xiangqi #xiangqi-canvas {
+    --board-width: calc(var(--available) * 560 / 620);
+  }
+}

@@ -12,13 +12,21 @@ import { LEVEL_CONFIG, resetGomokuWarmDepth } from './search';
 import type { AIBridge } from '../../shared/ai/ai-bridge';
 import type { AudioEngine } from '../../shared/ui/audio';
 import { Stats } from '../../shared/ui/stats';
-import { renderGomoku, pxToCellGomoku, gomokuScorePercent, type GomokuRenderState } from './render';
+import {
+  BOARD_ANIM_MS,
+  type GomokuRenderState,
+  STONE_ANIM_MS,
+  WIN_ANIM_MS,
+  gomokuScorePercent,
+  pxToCellGomoku,
+  renderGomoku,
+} from './render';
 import { appendLog, setStats, toggleProgress, fmtEval } from '../../shared/ui/format';
 import { applyDemonTheme } from '../../shared/ui/demon';
 import { detectWinningOpening } from './book';
 import { mustEl } from '../../shared/ui/dom';
 
-interface HistoryEntry { x: number; y: number; c: GomokuPlayer; }
+interface HistoryEntry { x: number; y: number; c: GomokuPlayer; t?: number; }
 
 /** 「恶魔记忆/学习」子系统已移除，顺手清掉老访客浏览器里遗留的存储键。 */
 function dropLegacyDemonMemory(): void {
@@ -76,6 +84,8 @@ export class GomokuController {
   private _loadShowTimer: ReturnType<typeof setTimeout> | null = null;
   /** 最近一次加载进度文案：加载期间 AI 落子后会把它恢复回顶栏，别被「AI 思考中」顶掉 */
   private _loadText = '🧩 Rapfi 引擎预热中…';
+  private boardAnimStart = performance.now();
+  private winAnimStart: number | undefined;
 
   constructor(canvas: HTMLCanvasElement, ai: AIBridge, audio: AudioEngine) {
     this.canvas = canvas;
@@ -158,15 +168,35 @@ export class GomokuController {
       godMove: this.godMove,
       godThinking: this.godThinking,
       human: this.human,
+      boardAnimStart: this.boardAnimStart,
+      winAnimStart: this.winAnimStart,
     };
+  }
+
+  replayIntroIfEmpty(): void {
+    if (this.history.length === 0) {
+      this.boardAnimStart = performance.now();
+      this.redraw();
+    }
   }
 
   private startAnimLoop(): void {
     const loop = () => {
-      // 只在真的有会动的内容（神指 / 提示 / 候选）时重绘。旧写法只要 god 打开
+      // 只在真的有会动的内容（绘制动画 / 神指 / 提示 / 候选）时重绘。旧写法只要 god 打开
       // 就每帧全画布重绘，与有没有神指无关——空转的 60fps，纯烧电。
+      const now = performance.now();
       const godMark = this.god && !!this.godMove && !this.over;
-      if (godMark || this.hintPos || (this.viz && this.thinkCandidates.length > 0 && !this.over)) {
+      const boardAnimating = this.history.length === 0 && now - this.boardAnimStart < BOARD_ANIM_MS + 32;
+      const stoneAnimating = this.history.some((h) => h.t !== undefined && now - h.t < STONE_ANIM_MS + 32);
+      const winAnimating = !!this.winLine && this.winAnimStart !== undefined && now - this.winAnimStart < WIN_ANIM_MS + 32;
+      if (
+        boardAnimating ||
+        stoneAnimating ||
+        winAnimating ||
+        godMark ||
+        this.hintPos ||
+        (this.viz && this.thinkCandidates.length > 0 && !this.over)
+      ) {
         this.redraw();
       }
       requestAnimationFrame(loop);
@@ -186,6 +216,8 @@ export class GomokuController {
     this.turn = 1;
     this.over = false;
     this.winLine = null;
+    this.boardAnimStart = performance.now();
+    this.winAnimStart = undefined;
     this.hintPos = null;
     this.thinking = false;
     this.thinkCandidates = [];
@@ -222,14 +254,14 @@ export class GomokuController {
     if (this.mode === 'aivai') return false;
     if (!inBounds(x, y) || this.board[y][x] !== 0) return false;
     this.board[y][x] = this.turn;
-    this.history.push({ x, y, c: this.turn });
+    this.history.push({ x, y, c: this.turn, t: performance.now() });
     this.hintPos = null;
     this.godMove = null;
     this._posSeq++;
     this.audio.move();
     this.checkWinningOpening();
     const w = checkWin(this.board, x, y);
-    if (w) { this.over = true; this.winLine = w; this.onGameEnd(this.turn); }
+    if (w) { this.over = true; this.winLine = w; this.winAnimStart = performance.now(); this.onGameEnd(this.turn); }
     else if (isBoardFull(this.board)) { this.over = true; this.onGameEnd(0); }
     else { this.turn = other(this.turn); }
     this.updatePanel();
@@ -297,21 +329,21 @@ export class GomokuController {
         const ev = fmtEval(res.eval, 100000);
         // 引擎还在加载时本手走了内置 JS 引擎，说明一下，免得看起来像引擎坏了
         const pending = res.engine === 'js' && this._warming
-          ? ' <span style="color:#d69a2e">· 引擎加载中，本手先用内置引擎</span>' : '';
-        const boost = res.boosted ? ` <span style="color:#ff6b6b">·劣势加深→depth${res.depth}</span>` : '';
+          ? ' <span style="color:#b97818">· 引擎加载中，本手先用内置引擎</span>' : '';
+        const boost = res.boosted ? ` <span style="color:#c5415b">·劣势加深→depth${res.depth}</span>` : '';
         setStats(mustEl('g-think-stats'), `✅ <b>${who}·${cfg.name}</b>${engineName ? `〔${engineName}〕` : ''} depth${res.depth} · 节点 <b>${res.nodes.toLocaleString()}</b> · ${res.ms}ms · 评估 <b>${ev}</b> · 选 (${m?.x},${m?.y})${boost}${pending}`);
-        appendLog(mustEl('g-think-log'), `🧠${engineName ? `<b>${engineName}</b>·` : ''} depth<b>${res.depth}</b> · 节点${res.nodes.toLocaleString()} · ${res.ms}ms · 评估${ev} · 选<b>(${m?.x},${m?.y})</b>${res.boosted ? ' · <span style="color:#ff6b6b">劣势加深</span>' : ''}${pending}<br><span class="cand">${top}</span>`);
+        appendLog(mustEl('g-think-log'), `🧠${engineName ? `<b>${engineName}</b>·` : ''} depth<b>${res.depth}</b> · 节点${res.nodes.toLocaleString()} · ${res.ms}ms · 评估${ev} · 选<b>(${m?.x},${m?.y})</b>${res.boosted ? ' · <span style="color:#c5415b">劣势加深</span>' : ''}${pending}<br><span class="cand">${top}</span>`);
       }
 
       if (m) {
         this.board[m.y][m.x] = aiPlayer;
-        this.history.push({ x: m.x, y: m.y, c: aiPlayer });
+        this.history.push({ x: m.x, y: m.y, c: aiPlayer, t: performance.now() });
         this.hintPos = null;
         this.godMove = null;
         this._posSeq++;
         this.audio.move();
         const w = checkWin(this.board, m.x, m.y);
-        if (w) { this.over = true; this.winLine = w; this.onGameEnd(aiPlayer); }
+        if (w) { this.over = true; this.winLine = w; this.winAnimStart = performance.now(); this.onGameEnd(aiPlayer); }
         else if (isBoardFull(this.board)) { this.over = true; this.onGameEnd(0); }
         else { this.turn = other(aiPlayer); }
       }
@@ -358,6 +390,7 @@ export class GomokuController {
     }
     this.over = false;
     this.winLine = null;
+    this.winAnimStart = undefined;
     this.thinkCandidates = [];
     this.godMove = null;
     this.hintPos = null;
@@ -472,6 +505,8 @@ export class GomokuController {
   private updatePanel(): void {
     const modeTag = this.mode === 'aivai' ? '🤖互搏' : (this.thinking ? 'AI 思考中…' : (this.godThinking ? '👇神算中…' : '对弈中'));
     const turnEl = mustEl('gomoku-turn');
+    turnEl.dataset.turn = this.over ? 'over' : String(this.turn);
+    turnEl.dataset.god = String(this.god && !this.over);
     turnEl.textContent = this.over ? '对局结束' : `轮到 ${this.turn === 1 ? '黑方' : '白方'} 落子${this.mode === 'aivai' ? ' · AI互搏中' : ''}${this.god ? ' · 神附体👇' : ''}`;
     const stepsEl = mustEl('g-steps');
     stepsEl.textContent = String(this.history.length);
@@ -586,7 +621,7 @@ export class GomokuController {
       applyDemonTheme('g', this.level, this.audio);
       const cfg = LEVEL_CONFIG[this.level];
       setStats(mustEl('g-think-stats'), `难度切换 → <b>${cfg.name}</b> · 棋力档 ${cfg.depth <= 2 ? '低' : cfg.depth >= 30 ? '满' : '中'}`);
-      appendLog(mustEl('g-think-log'), `⚙️ 难度切换 → <b>${cfg.name}</b>${this.level === 4 ? ' · <span style="color:#ff6b6b">恶魔全开，不留情面</span>' : ''}`);
+      appendLog(mustEl('g-think-log'), `⚙️ 难度切换 → <b>${cfg.name}</b>${this.level === 4 ? ' · <span style="color:#c5415b">恶魔全开，不留情面</span>' : ''}`);
       this.syncEngineUI();
     });
     this.segWire('g-engine', (v) => {

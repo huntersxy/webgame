@@ -71,13 +71,31 @@ export class DoudizhuController {
     el('ddz-close').onclick = () => this.menu.close();
     this.menu.onclose = () => this.advance();
     el('ddz-full').onclick = async () => {
+      const table = el('ddz-table');
       try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await el('ddz-table').requestFullscreen({ navigationUI: 'hide' });
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else {
+          await table.requestFullscreen({ navigationUI: 'hide' });
+          try {
+            await (screen.orientation as { lock?: (o: string) => Promise<void> } | undefined)?.lock?.('landscape');
+          } catch {}
+        }
       } catch {
         this.notice('浏览器不支持全屏，请使用横屏模式');
       }
+      const rotated = table.classList.contains('rotated') && window.innerHeight > window.innerWidth;
+      table.classList.toggle('rotated', rotated);
+      this.scene.setRotated(rotated);
     };
+    el('ddz-landscape').onclick = () => this.enterLandscape();
+    window.addEventListener('resize', () => {
+      const table = el('ddz-table');
+      if (table.classList.contains('rotated') && window.innerWidth > window.innerHeight) {
+        table.classList.remove('rotated');
+        this.scene.setRotated(false);
+      }
+    });
     el('ddz-sound').onclick = () => {
       audio.enabled = !audio.enabled;
       el('ddz-sound').textContent = audio.enabled ? '音效开' : '音效关';
@@ -143,8 +161,48 @@ export class DoudizhuController {
     this.drama.stop();
     this.stop();
     this.scene.setActive(false);
+    this.scene.setRotated(false);
+    el('ddz-table').classList.remove('rotated');
+    try {
+      (screen.orientation as { unlock?: () => void } | undefined)?.unlock?.();
+    } catch {}
     this.menu.close();
     if (document.fullscreenElement === el('ddz-table')) document.exitFullscreen().catch(() => {});
+  }
+  private async enterLandscape() {
+    const table = el('ddz-table');
+    const sync = () => {
+      const stillPortrait = window.innerHeight > window.innerWidth;
+      table.classList.toggle('rotated', stillPortrait);
+      this.scene.setRotated(stillPortrait);
+    };
+    const race = (fn: () => unknown) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 350);
+        try {
+          Promise.resolve(fn())
+            .catch(() => {})
+            .finally(() => {
+              clearTimeout(timer);
+              resolve();
+            });
+        } catch {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+    // 先立即切换为虚拟横屏，避免部分浏览器全屏或锁屏 Promise 挂起时无响应；若系统进入真横屏会自动复原。
+    sync();
+    if (!document.fullscreenElement && table.requestFullscreen) {
+      await race(() => table.requestFullscreen({ navigationUI: 'hide' }));
+    }
+    const orientation = screen.orientation as { lock?: (o: string) => Promise<void> } | undefined;
+    const lock = orientation?.lock;
+    if (lock) {
+      await race(() => lock.call(orientation, 'landscape'));
+    }
+    await new Promise((r) => requestAnimationFrame(r));
+    sync();
   }
   private stop() {
     this.drama.stopIdle();
@@ -248,6 +306,7 @@ export class DoudizhuController {
     const msg = value ? `${value} 分` : '不叫';
     this.log(`${this.actors.name(seat)} · ${msg}`);
     this.actors.say(seat, msg);
+    if (seat) this.drama.callout(seat, value ? (`bid${value}` as 'bid1' | 'bid2' | 'bid3') : 'nobid');
     this.audio.move();
     if (done && g.playing) {
       this.log(`${this.actors.name(g.landlordSeat)} 成为地主`);
@@ -344,6 +403,11 @@ export class DoudizhuController {
     else if (type) this.audio.move();
     else this.audio.undo();
     this.advance(type === 4 || type === 5 || type >= 8 ? 1650 : 1050);
+    if (seat) {
+      if (!type) this.drama.callout(seat, 'pass');
+      else if (g.hands[seat].length === 1) this.drama.callout(seat, 'left1');
+      else if (g.hands[seat].length === 2) this.drama.callout(seat, 'left2');
+    }
     this.drama.afterMove(g, seat, codes, type);
     if (g.result) {
       this.drama.interrupt();

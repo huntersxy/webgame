@@ -1,0 +1,21 @@
+:is(#view-go,#view-othello,#view-junqi) .canvas-holder {
+ background:radial-gradient(at 25% 20%,#fff,#e7f1ff);
+ border:1.5px dashed #afc9f1;
+ border-radius:18px;
+ padding:clamp(2px, .6vw, 6px);
+}
+:is(#view-go,#view-othello,#view-junqi) .canvas-holder canvas {
+ border-radius:0;box-shadow:none;background:transparent;
+}
+:is(#go-color,#o-color,#jq-color) button, :is(#go-turn,#othello-turn,#jq-turn){
+ display:inline-flex;justify-content:center;align-items:center;gap:6px;
+}
+:is(#go-color,#o-color,#jq-color) button::before, :is(#go-turn,#othello-turn,#jq-turn)::before{
+ content:'';width:11px;height:11px;border-radius:50%;background:#283058;box-shadow:0 1px 2px #28305855,inset 2px 2px #ffffff47;flex:none;
+}
+:is(#go-color,#o-color) [data-v="2"]::before,:is(#go-turn,#othello-turn)[data-turn="2"]::before{
+ background:#fffaf0;outline:1px solid #aab4d1;
+}
+:is(#go-turn,#othello-turn)[data-turn="over"]::before{background:#ffc650}
+#jq-color button::before,#jq-turn::before{border-radius:3px;background:#4276dc;outline:1px solid white}
+#jq-color [data-v="r"]::before,#jq-turn.red::before{background:#ef5750}

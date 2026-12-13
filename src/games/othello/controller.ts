@@ -528,7 +528,7 @@ export class OthelloController {
     turnEl.textContent = this.over
       ? `对局结束 · ${this.winner === 0 ? '和棋' : (this.winner === 1 ? '黑胜' : '白胜')}`
       : `${this._passNotice ? `⏸ ${this._passNotice} · ` : ''}轮到 ${t} 落子${this.mode === 'aivai' ? ' · AI互搏中' : ''}${this.god ? ' · 神附体👇' : ''}`;
-    turnEl.classList.toggle('red', this.turn === 1);
+    turnEl.dataset.turn = this.over ? 'over' : String(this.turn);
     const { black, white } = counts(this.board);
     const set = (id: string, v: string): void => { mustEl(id).textContent = v; };
     set('o-black', String(black));

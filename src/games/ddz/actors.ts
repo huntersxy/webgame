@@ -153,9 +153,9 @@ export class Actors {
         'ddz-spark',
         mark,
         [
-          { transform: plane ? 'translate(-50vw,12vh)' : 'scale(.1)', opacity: 0 },
+          { transform: plane ? 'translate(-50cqw,12cqh)' : 'scale(.1)', opacity: 0 },
           { opacity: 1, offset: 0.32 },
-          { transform: `translate(${x}vw,${y}vh) rotate(${plane ? -25 : i * 45}deg) scale(${plane ? 0.7 : 0.45})`, opacity: 0 },
+          { transform: `translate(${x}cqw,${y}cqh) rotate(${plane ? -25 : i * 45}deg) scale(${plane ? 0.7 : 0.45})`, opacity: 0 },
         ],
         700 + i * 18,
       );

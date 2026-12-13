@@ -1,26 +1,19 @@
 import type { AudioEngine } from '../../shared/ui/audio';
 import { mustEl } from '../../shared/ui/dom';
 import { type Actors, cast } from './actors';
-import extra0 from './art/extra0.webp';
-import extra1 from './art/extra1.webp';
-import extra2 from './art/extra2.webp';
-import extra3 from './art/extra3.webp';
-import extra4 from './art/extra4.webp';
-import extra5 from './art/extra5.webp';
 import pose0 from './art/pose0.webp';
 import pose1 from './art/pose1.webp';
 import pose2 from './art/pose2.webp';
 import pose3 from './art/pose3.webp';
 import pose4 from './art/pose4.webp';
 import pose5 from './art/pose5.webp';
-import { type ActLine, type AnimPose, type Pose, SmallTalk, counter, spring, touches } from './banter';
+import { type ActLine, motionOf, type Pose, type PoseLine, SmallTalk, counter, spring, touches } from './banter';
 import type { DdzGame } from './game';
+import { castSheetUrls, type MotionStyle, type PoseKey, poseSlot } from './pose-map';
 import type { Move } from './rules';
 import './tea-break.css';
 
 const sheets = [pose0, pose1, pose2, pose3, pose4, pose5];
-const extraSheets = [extra0, extra1, extra2, extra3, extra4, extra5];
-const extraPoses: AnimPose[] = ['peek', 'tease', 'smug', 'nap', 'snack', 'sip', 'chat_gossip', 'chat_think', 'chat_cheer'];
 const warmed = new Set<number>();
 
 // 角色映射：0 DeepSeek · 1 Gemini · 2 Claude · 3 GPT · 4 Qwen · 5 GLM
@@ -160,8 +153,25 @@ const teaseReplies: ActLine[] = [
   { text: '嘘……别把我的睡意和好运一起吓跑。', action: 'nap' },
 ];
 
-function paint(el: HTMLElement, id: number, pose: Pose) {
+type ReactionKind = keyof typeof reactions;
+type SoloKind = 'toy' | 'peek' | 'tease' | 'snack' | 'sip' | 'think';
+export type CalloutKind = 'pass' | 'left2' | 'left1' | 'nobid' | 'bid1' | 'bid2' | 'bid3';
+
+function toPoseLine(item: ActLine, pose: PoseKey): PoseLine {
+  return { text: item.text, pose, motion: motionOf(item.action) };
+}
+
+function reactionLine(kind: ReactionKind, id: number): PoseLine {
+  return toPoseLine(reactions[kind][id], `x_${kind}` as PoseKey);
+}
+
+function soloLine(kind: SoloKind, id: number): PoseLine {
+  return toPoseLine(soloLines[id][kind], `o_${kind}` as PoseKey);
+}
+
+function paint(el: HTMLElement, id: number, pose: Pose, motion: MotionStyle = 'rest') {
   el.dataset.pose = pose;
+  el.dataset.motion = motion;
   if (pose === 'bite' || pose === 'chew') {
     const index = pose === 'bite' ? 7 : 8;
     const row = Math.floor(index / 3);
@@ -169,10 +179,9 @@ function paint(el: HTMLElement, id: number, pose: Pose) {
     el.style.setProperty('--cell', `${(index % 3) * 50}% ${id === 5 ? [0, 48, 97.8][row] : row * 50}%`);
     return;
   }
-  const index = extraPoses.indexOf(pose);
-  const row = Math.floor(index / 3);
-  el.style.setProperty('--sprite', `url(${extraSheets[id]})`);
-  el.style.setProperty('--cell', `${(index % 3) * 50}% ${row * 50}%`);
+  const [url, cell] = poseSlot(id, pose);
+  el.style.setProperty('--sprite', `url(${url})`);
+  el.style.setProperty('--cell', `${(cell % 3) * 50}% ${Math.floor(cell / 3) * 50}%`);
 }
 
 class Timeline {
@@ -197,6 +206,7 @@ export class TeaBreak {
   private idle = new Timeline();
   private service = new Timeline();
   private film = new Timeline();
+  private calls = new Timeline();
   private served = 0;
   private carry = -1;
   private eating = 0;
@@ -222,28 +232,32 @@ export class TeaBreak {
       const id = this.id(seat);
       if (id < 0 || warmed.has(id)) continue;
       warmed.add(id);
-      new Image().src = extraSheets[id];
+      for (const url of castSheetUrls(id)) new Image().src = url;
     }
   }
   private id(seat: number) {
     return cast.indexOf(this.actors.name(seat));
   }
-  private pose(seat: number, pose: Pose) {
+  private pose(seat: number, pose: Pose, motion: MotionStyle = 'rest') {
     if (actor(seat).classList.contains('shock')) return;
     const p = this.pokes[seat];
-    if (p.timer) p.restore = pose;
-    else paint(actor(seat), this.id(seat), pose);
+    if (p.timer) p.restore = { pose, motion };
+    else paint(actor(seat), this.id(seat), pose, motion);
   }
   private clearPose(seat: number) {
     const p = this.pokes[seat];
     if (p.timer) p.restore = undefined;
-    else delete actor(seat).dataset.pose;
+    else {
+      delete actor(seat).dataset.pose;
+      delete actor(seat).dataset.motion;
+    }
   }
   private line(seat: number, text: string, ms = 3200) {
     this.actors.say(seat, text, ms, 'ddz-chat');
   }
-  private actLine(seat: number, item: ActLine, ms = 3200) {
-    this.pose(seat, item.action);
+  private actLine(seat: number, item: PoseLine, ms = 3200) {
+    this.calls.cancel();
+    this.pose(seat, item.pose, item.motion);
     this.line(seat, item.text, ms);
   }
   private clearChat() {
@@ -255,7 +269,7 @@ export class TeaBreak {
     count: 0,
     timer: 0,
     animation: undefined as Animation | undefined,
-    restore: undefined as Pose | undefined,
+    restore: undefined as { pose: Pose; motion: MotionStyle } | undefined,
   }));
   private quietUntil = 0;
 
@@ -277,32 +291,39 @@ export class TeaBreak {
       counter(table(), seat, character.mark);
     } else this.audio.select();
 
-    const reaction = hitBack
-      ? character.back
+    const reaction: PoseLine = hitBack
+      ? toPoseLine(character.back, 't_back')
       : sleeping
-        ? character.wake
+        ? toPoseLine(character.wake, 't_wake')
         : this.eating === seat
-          ? { text: '唔唔……别戳啦！', action: 'snack' as AnimPose }
+          ? { text: '唔唔……别戳啦！', pose: 'm_eatpoke', motion: 'snack' }
           : this.serving === seat
-            ? { text: '小心，茶水要洒啦！', action: 'sip' as AnimPose }
+            ? { text: '小心，茶水要洒啦！', pose: 'm_servepoke', motion: 'sip' }
             : p.count % 3 === 2
-              ? character.again
+              ? toPoseLine(character.again, 't_again')
               : head
-                ? character.head
-                : character.hand;
+                ? toPoseLine(character.head, 't_head')
+                : toPoseLine(character.hand, 't_hand');
 
     // 临时表情只覆盖本人的待机姿势，另一位和牌桌计时均不受影响。
-    if (!busy) {
-      if (!p.timer) p.restore = target.dataset.pose as Pose | undefined;
+    if (!target.classList.contains('shock')) {
+      if (!p.timer && target.dataset.pose) {
+        p.restore = {
+          pose: target.dataset.pose as Pose,
+          motion: (target.dataset.motion as MotionStyle | undefined) ?? 'rest',
+        };
+      }
       clearTimeout(p.timer);
-      paint(target, id, reaction.action);
+      this.calls.cancel();
+      paint(target, id, reaction.pose, reaction.motion);
       p.timer = window.setTimeout(
         () => {
           p.timer = 0;
-          if (p.restore) this.pose(seat, p.restore);
+          if (p.restore) this.pose(seat, p.restore.pose, p.restore.motion);
           else this.clearPose(seat);
+          p.restore = undefined;
         },
-        sleeping ? 6500 : 2700,
+        busy ? 1600 : sleeping ? 6500 : 2700,
       );
     }
     this.quietUntil = now + 3600;
@@ -317,19 +338,19 @@ export class TeaBreak {
       const p = this.pokes[seat];
       clearTimeout(p.timer);
       p.timer = 0;
+      p.restore = undefined;
       if (seat !== this.serving && seat !== this.eating) this.clearPose(seat);
     }
   }
 
-  private pastime(seat: number, activity: 'toy' | 'peek' | 'tease' | 'snack' | 'sip' | 'think') {
+  private pastime(seat: number, activity: SoloKind) {
     if (this.pokes[seat].timer || document.hidden) return;
-    const item = soloLines[this.id(seat)][activity];
-    this.actLine(seat, item);
+    this.actLine(seat, soloLine(activity, this.id(seat)));
     if (activity === 'tease') {
       const other = 3 - seat;
       this.idle.after(3800, () => {
         if (performance.now() < this.quietUntil || document.hidden) return;
-        this.actLine(other, teaseReplies[this.id(other)]);
+        this.actLine(other, toPoseLine(teaseReplies[this.id(other)], 'q_tease'));
         this.idle.after(4100, () => this.clearPose(other));
       });
     }
@@ -339,10 +360,10 @@ export class TeaBreak {
 
   wait() {
     this.warmCast();
-    const caught = [1, 2].find((s) => actor(s).dataset.pose === 'peek' && !this.pokes[s].timer);
+    const caught = [1, 2].find((s) => actor(s).dataset.pose === 'o_peek' && !this.pokes[s].timer);
     this.stopIdle();
     if (caught) {
-      this.actLine(caught, reactions.escape[this.id(caught)], 2200);
+      this.actLine(caught, reactionLine('escape', this.id(caught)), 2200);
       this.idle.after(2200, () => this.clearPose(caught));
     }
     // 所有节点都相对本次等待开始计时。动作结束后回到安静等牌，不串播。
@@ -382,8 +403,8 @@ export class TeaBreak {
       at(
         (early ? 65 : 79) + Math.random() * 6,
         () => {
-          const urge = reactions.urge[this.id(seat)];
-          this.pose(seat, urge.action);
+          const urge = reactionLine('urge', this.id(seat));
+          this.pose(seat, urge.pose, urge.motion);
           if (early && !document.hidden && performance.now() > this.quietUntil) this.line(seat, urge.text, 4000);
         },
         true,
@@ -391,8 +412,8 @@ export class TeaBreak {
       at(
         (early ? 105 : 128) + Math.random() * 9,
         () => {
-          const nap = reactions.nap[this.id(seat)];
-          this.pose(seat, nap.action);
+          const nap = reactionLine('nap', this.id(seat));
+          this.pose(seat, nap.pose, nap.motion);
           if (!document.hidden && performance.now() > this.quietUntil) this.line(seat, nap.text);
         },
         true,
@@ -401,13 +422,20 @@ export class TeaBreak {
   }
 
   private chew(track: Timeline, seat: number, bites: number) {
-    this.pose(seat, 'bite');
+    this.pose(seat, 'bite', 'snack');
     for (let i = 0; i < bites; i++) {
-      if (i) track.after(i * 1560, () => this.pose(seat, 'bite'));
-      track.after(i * 1560 + 700, () => this.pose(seat, 'chew'));
+      if (i) track.after(i * 1560, () => this.pose(seat, 'bite', 'snack'));
+      track.after(i * 1560 + 700, () => this.pose(seat, 'chew', 'snack'));
     }
   }
   private serving = 0;
+  callout(seat: number, kind: CalloutKind, ms = 1400) {
+    if (!seat || this.serving || this.eating || this.pokes[seat].timer || actor(seat).classList.contains('shock')) return;
+    this.calls.cancel();
+    const motion: MotionStyle = kind === 'bid3' || kind === 'left1' || kind === 'left2' ? 'tease' : 'rest';
+    this.pose(seat, `c_${kind}` as PoseKey, motion);
+    this.calls.after(ms, () => this.clearPose(seat));
+  }
   // 只用公开余牌数、阵营和刚打出的牌判断优势。
   afterMove(g: DdzGame, seat: number, move: Move, type: number) {
     if (g.result || this.eating || this.serving) return;
@@ -416,9 +444,9 @@ export class TeaBreak {
       const rival = g.landlordSeat || ([1, 2].includes(g.lastPid) ? g.lastPid : this.idleSeat);
       const kind = type === 4 || type === 5 ? 'bomb' : this.passes === 2 ? 'pass' : move.length && g.hands[0].length === 1 ? 'close' : null;
       if (kind) {
-        const item = reactions[kind][this.id(rival)];
+        const item = reactionLine(kind, this.id(rival));
         if (kind !== 'bomb') {
-          this.pose(rival, item.action);
+          this.pose(rival, item.pose, item.motion);
           this.idle.after(2100, () => this.clearPose(rival));
         }
         this.actors.say(rival, item.text, 1850, 'ddz-chat');
@@ -428,10 +456,11 @@ export class TeaBreak {
     if (!move.length || this.served || g.roleOf(seat) === g.roleOf(0)) return;
     const left = g.hands[seat].length;
     if (left > 4 || g.hands[0].length < left + 3) return;
+    this.calls.cancel();
     this.served = this.serving = seat;
-    this.pose(seat, 'smug');
+    this.pose(seat, 'm_capp', 'rest');
     this.service.after(1150, () => this.line(seat, '给阿姨倒一杯卡布奇诺！', 2900));
-    this.service.after(1680, () => this.pose(seat, 'sip'));
+    this.service.after(1680, () => this.pose(seat, 'm_capp_pour', 'sip'));
     this.service.after(2840, () => {
       const cup = document.createElement('div');
       cup.className = 'ddz-cup';
@@ -439,7 +468,7 @@ export class TeaBreak {
       table().append(cup);
       this.service.after(1300, () => {
         this.audio.hint();
-        this.actLine(seat, reactions.cup[this.id(seat)]);
+        this.actLine(seat, reactionLine('cup', this.id(seat)));
       });
     });
     this.service.after(4800, () => this.clearPose(seat));
@@ -448,11 +477,12 @@ export class TeaBreak {
     });
   }
   celebrate(seat: number) {
-    const win = reactions.win[this.id(seat)];
-    this.pose(seat, win.action);
+    const win = reactionLine('win', this.id(seat));
+    this.pose(seat, win.pose, win.motion);
     this.actors.say(seat, win.text, 2400, 'ddz-chat');
   }
   interrupt() {
+    this.calls.cancel();
     this.stopIdle();
     this.service.cancel();
     this.clearChat();
@@ -487,7 +517,7 @@ export class TeaBreak {
     this.chew(this.service, seat, 5);
     this.service.after(750, () => {
       const other = 3 - seat;
-      this.actLine(other, reactions.loss[this.id(other)]);
+      this.actLine(other, reactionLine('loss', this.id(other)));
       this.service.after(3400, () => this.clearPose(other));
     });
     this.service.after(7900, () => {
@@ -509,7 +539,7 @@ export class TeaBreak {
     const quote = `${count}张牌你能秒我？我当场把这碗小笼包吃掉！`;
     title.textContent = cast[id];
     sub.textContent = quote;
-    paint(star, id, 'smug');
+    paint(star, id, 'm_cgbet', 'rest');
     screen.dataset.shot = 'bet';
     screen.showModal();
     const cut = (shot: string) => {
@@ -525,6 +555,7 @@ export class TeaBreak {
       cut('stunned');
       this.audio.bad();
       delete star.dataset.pose;
+      delete star.dataset.motion;
       this.actors.portrait(star, id);
       star.style.backgroundPositionY = '100%';
       title.textContent = cast[id];
@@ -534,11 +565,11 @@ export class TeaBreak {
       cut('eat');
       sub.textContent = '……';
       for (let i = 0; i < 3; i++) {
-        const bite = () => paint(star, id, 'bite');
+        const bite = () => paint(star, id, 'bite', 'snack');
         if (i) this.film.after(i * 1280, bite);
         else bite();
         this.film.after(i * 1280 + 600, () => {
-          paint(star, id, 'chew');
+          paint(star, id, 'chew', 'snack');
           this.audio.select();
         });
       }

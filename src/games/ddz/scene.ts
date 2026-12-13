@@ -107,6 +107,7 @@ export class TeaTable {
   private origins: { x: number; y: number; roll: number; size: number }[] = [];
   private frame = 0;
   private active = false;
+  private rotated = false;
   private selected = new Set<number>();
   private lift: number[] = [];
   private gatherStart = 0;
@@ -141,6 +142,10 @@ export class TeaTable {
       cancelAnimationFrame(this.frame);
       this.frame = 0;
     }
+  }
+  setRotated(on: boolean) {
+    this.rotated = on;
+    this.resize();
   }
   private resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
@@ -203,13 +208,29 @@ export class TeaTable {
     this.selected = new Set([...indices].map((index) => this.hand.length - 1 - index));
     this.draw();
   }
-  private toScene(x: number, y: number) {
+  private pointerToUnit(x: number, y: number) {
     const rect = this.canvas.getBoundingClientRect();
-    const w = rect.width || 1,
-      h = rect.height || 1;
+    if (!this.rotated) {
+      return {
+        u: (x - rect.left) / (rect.width || 1),
+        v: (y - rect.top) / (rect.height || 1),
+      };
+    }
+    // 虚拟横屏将牌桌顺时针旋转 90°：把屏幕坐标逆映射回未旋转画布的 [0,1] 区间。
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const w = rect.height || 1;
+    const h = rect.width || 1;
     return {
-      x: ((x - rect.left) / w - 0.5) * this.width,
-      y: ((y - rect.top) / h) * 1000,
+      u: 0.5 + (y - cy) / w,
+      v: 0.5 - (x - cx) / h,
+    };
+  }
+  private toScene(x: number, y: number) {
+    const { u, v } = this.pointerToUnit(x, y);
+    return {
+      x: (u - 0.5) * this.width,
+      y: v * 1000,
     };
   }
   beginCarry(_index: number, x: number, y: number) {
@@ -252,8 +273,8 @@ export class TeaTable {
     this.draw();
   }
   pick(x: number, y: number) {
-    const rect = this.canvas.getBoundingClientRect();
-    this.ray.setFromCamera(new T.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2), this.camera);
+    const { u, v } = this.pointerToUnit(x, y);
+    this.ray.setFromCamera(new T.Vector2(u * 2 - 1, 1 - v * 2), this.camera);
     const hits = this.ray.intersectObjects(this.hand, false);
     if (!hits.length) return -1;
     return this.hand.length - 1 - Math.max(...hits.map((hit) => hit.object.renderOrder - 35));

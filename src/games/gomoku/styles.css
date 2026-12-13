@@ -1,0 +1,180 @@
+/* ── Gomoku: 蜡笔彩绘小鱼池主题适配 ── */
+
+#view-gomoku .canvas-holder {
+  background: radial-gradient(circle at 22% 18%, #f9fcff 0%, #ecf4ff 68%, #e2efff 100%);
+  border: 1.5px dashed #b9d2f7;
+  border-radius: 18px;
+  padding: 6px;
+}
+
+#view-gomoku #gomoku-canvas {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* 对局状态胶囊：附带当前执子小棋子 */
+#gomoku-turn {
+  gap: 8px;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+#gomoku-turn::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(circle at 35% 30%, #4b5a82, #1b243d 75%);
+  box-shadow: 0 1px 2px #1b243d44;
+}
+
+#gomoku-turn[data-turn='2']::before {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #dce6f5 80%);
+  box-shadow: inset 0 0 0 1px #9fb4d6, 0 1px 2px #20356526;
+}
+
+#gomoku-turn[data-turn='over'] {
+  background: #fff6d9;
+  color: #794d18;
+  box-shadow: inset 0 0 0 1px #f3d27a;
+}
+
+#gomoku-turn[data-turn='over']::before {
+  background: radial-gradient(circle at 35% 30%, #ffe699, #f0b23a 80%);
+  box-shadow: 0 1px 2px #a6711444;
+}
+
+#gomoku-turn[data-god='true'] {
+  background: #f2edff;
+  color: #5b3eb5;
+  box-shadow: inset 0 0 0 1px #d4c4ff;
+}
+
+/* 执子选择按钮：附带迷你黑白子图标 */
+#g-color button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+#g-color button::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+
+#g-color button[data-v='1']::before {
+  background: radial-gradient(circle at 35% 30%, #4b5a82, #1b243d 75%);
+  box-shadow: 0 1px 2px #1b243d40;
+}
+
+#g-color button[data-v='2']::before {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #dce6f5 80%);
+  box-shadow: inset 0 0 0 1px #9fb4d6, 0 1px 2px #20356522;
+}
+
+/* 引擎加载提示条 */
+#gomoku-engine-load {
+  border: 1px dashed #a9c5f5;
+  background: #f3f8ff;
+}
+
+#gomoku-engine-load .el-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #406fe024;
+  animation: gomoku-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes gomoku-pulse {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.7;
+  }
+}
+
+/* 对局结果横幅 */
+#gomoku-result {
+  background: linear-gradient(180deg, #fffdf5 0%, #fff4d6 100%);
+  border: 1.5px solid #f2cf78;
+  color: var(--ink);
+  box-shadow: 0 3px 0 #e6c16744;
+  font-size: 15px;
+  animation: arrive 0.25s ease-out;
+}
+
+/* 局势条中线刻度 */
+#view-gomoku .info-box .bar {
+  position: relative;
+  overflow: visible;
+  background: #e5eefc;
+}
+
+#view-gomoku .info-box .bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  border-radius: 2px;
+  background: #9bb5df;
+  transform: translateX(-50%);
+}
+
+#view-gomoku .info-box .bar i {
+  background: linear-gradient(90deg, #5d89eb, var(--accent));
+}
+
+/* 恶魔档案卡片 */
+#g-demon-profile {
+  border: 1px solid #f6ccd3;
+}
+
+#g-demon-profile .demon-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  background: var(--danger);
+  color: #fff;
+  vertical-align: 1px;
+}
+
+@media (min-width: 901px) {
+  #view-gomoku #gomoku-canvas {
+    --board-width: min(620px, var(--available));
+  }
+}
+
+@media (max-width: 580px) {
+  #view-gomoku .canvas-holder {
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  #view-gomoku #gomoku-canvas {
+    border-radius: 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 640px) {
+  #view-gomoku .canvas-holder {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  #view-gomoku #gomoku-canvas {
+    --board-width: var(--available);
+  }
+}
