@@ -3,7 +3,7 @@ import first from './art/pair0.webp';
 import second from './art/pair2.webp';
 import third from './art/pair4.webp';
 
-export const cast = ['小鲸', '星糖', '丹桂', '霜白', '青瓷', '墨铃'];
+export const cast = ['DeepSeek', 'Gemini', 'Claude', 'GPT', 'Qwen', 'GLM'];
 export const types = [
   '不要',
   '单张',

@@ -12,7 +12,15 @@ interface Actions {
 
 export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Actions) {
   const selected = actions.indices;
-  let drag: { id: number; x: number; y: number; start: number; end: number; before: Set<number> } | null = null;
+  let drag: {
+    id: number;
+    x: number;
+    y: number;
+    start: number;
+    end: number;
+    before: Set<number>;
+    mode: 'pending' | 'select' | 'carry';
+  } | null = null;
   let lastTap = -1,
     stamp = 0;
   function restore(before: Set<number>) {
@@ -23,8 +31,20 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
   function sweep(e: PointerEvent) {
     if (!drag || drag.id !== e.pointerId || !actions.ready()) return;
     const { start, before } = drag;
-    const dy = Math.abs(e.clientY - drag.y);
-    if (dy > threshold() || dy > Math.abs(e.clientX - drag.x) + 5) return;
+    const dx = Math.abs(e.clientX - drag.x),
+      up = drag.y - e.clientY;
+    if (drag.mode === 'pending') {
+      if (up > 8 && up > dx * 0.8) {
+        drag.mode = 'carry';
+        scene.beginCarry(start, drag.x, drag.y);
+      } else if (dx > 9 && dx > Math.abs(up)) drag.mode = 'select';
+      else return;
+    }
+    if (drag.mode === 'carry') {
+      scene.moveCarry(e.clientX, e.clientY);
+      return;
+    }
+    if (Math.abs(up) > threshold() || Math.abs(up) > dx + 5) return;
     const end = scene.pick(e.clientX, e.clientY);
     if (end < 0 || end === drag.end) return;
     drag.end = end;
@@ -44,47 +64,71 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
       return;
     }
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, start, end: -1, x: e.clientX, y: e.clientY, before: new Set(selected) };
+    drag = {
+      id: e.pointerId,
+      start,
+      end: -1,
+      x: e.clientX,
+      y: e.clientY,
+      before: new Set(selected),
+      mode: selected.has(start) ? 'pending' : 'select',
+    };
     sweep(e);
   };
   canvas.onpointermove = sweep;
   canvas.onpointerup = (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     sweep(e);
-    const { y, start, end, before } = drag;
+    const { y, start, end, mode } = drag;
     drag = null;
-    if (!actions.ready()) return;
+    if (!actions.ready()) {
+      scene.endCarry();
+      return;
+    }
     const dy = e.clientY - y;
-    if (dy < -threshold()) {
-      if (start === end && before.size) restore(before);
-      actions.update();
-      actions.play();
+    if (mode === 'carry') {
+      if (scene.dropReady()) actions.play();
+      scene.endCarry();
       stamp = 0;
     } else if (dy > threshold()) {
       selected.clear();
       actions.update();
       stamp = 0;
-    } else if (start === end) {
+    } else if (Math.abs(dy) > threshold() || (mode === 'select' && start !== end)) {
+      stamp = 0;
+    } else {
       if (lastTap === start && e.timeStamp - stamp < 320) {
         actions.group(start);
         stamp = 0;
       } else {
+        if (mode === 'pending') {
+          selected.delete(start);
+          actions.update();
+        }
         lastTap = start;
         stamp = e.timeStamp;
       }
-    } else stamp = 0;
+    }
   };
-  canvas.onlostpointercapture = () => {
+  const cancel = () => {
     if (!drag) return;
+    scene.endCarry();
     restore(drag.before);
     drag = null;
     actions.update();
   };
+  canvas.onlostpointercapture = cancel;
+  canvas.onpointercancel = cancel;
+  window.addEventListener('blur', cancel);
   canvas.oncontextmenu = (e) => {
     e.preventDefault();
     if (actions.ready() && !drag) actions.pass();
   };
   window.addEventListener('keydown', (e) => {
+    if (drag && e.key === 'Escape') {
+      cancel();
+      return;
+    }
     if (!actions.ready() || drag || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.target instanceof HTMLElement && e.target.matches('.ddz-poke:focus-visible')) return;
     if (e.code === 'Space' || e.key === 'Enter') {
@@ -94,6 +138,7 @@ export function gestures(canvas: HTMLCanvasElement, scene: TeaTable, actions: Ac
     }
   });
   return () => {
+    scene.endCarry();
     drag = null;
     stamp = 0;
   };

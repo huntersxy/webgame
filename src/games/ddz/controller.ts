@@ -130,6 +130,7 @@ export class DoudizhuController {
   private seats() {
     this.actors.set(2, this.pair[0]);
     this.actors.set(1, this.pair[1]);
+    this.drama.warmCast();
     Array.from(el('ddz-cast').children).forEach((button, id) => button.classList.toggle('on', this.pair.includes(id)));
     this.labels();
   }
@@ -361,7 +362,7 @@ export class DoudizhuController {
     for (const seat of [1, 2]) {
       if (this.drama.isEating(seat)) continue;
       if (r.deltas[seat] < 0) this.actors.shock(seat, true);
-      else this.actors.say(seat, '饮茶啦！');
+      else this.drama.celebrate(seat);
     }
     if (win) this.audio.win();
     else this.audio.lose();

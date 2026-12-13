@@ -112,6 +112,9 @@ export class TeaTable {
   private gatherStart = 0;
   private previousX: (number | undefined)[] = [];
   private shake = 0;
+  private carry: { startX: number; startY: number; x: number; y: number } | null = null;
+  private carried = new Set<number>();
+  private carryOffset = { x: 0, y: 0, lastX: 0, lastY: 0, blend: 0 };
   private loader = new T.TextureLoader();
   constructor(private canvas: HTMLCanvasElement) {
     this.camera.position.z = distance;
@@ -188,6 +191,9 @@ export class TeaTable {
       this.texture.clear();
       this.deal = performance.now();
     }
+    this.carry = null;
+    this.carried.clear();
+    this.carryOffset = { x: 0, y: 0, lastX: 0, lastY: 0, blend: 0 };
     this.clear(this.hand);
     this.hand = cards.map((c, i) => this.card(c, i + 35));
     this.lift = cards.map(() => 0);
@@ -195,6 +201,38 @@ export class TeaTable {
   }
   select(indices: Set<number>) {
     this.selected = new Set([...indices].map((index) => this.hand.length - 1 - index));
+    this.draw();
+  }
+  private toScene(x: number, y: number) {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = rect.width || 1,
+      h = rect.height || 1;
+    return {
+      x: ((x - rect.left) / w - 0.5) * this.width,
+      y: ((y - rect.top) / h) * 1000,
+    };
+  }
+  beginCarry(_index: number, x: number, y: number) {
+    const pt = this.toScene(x, y);
+    this.carry = { startX: pt.x, startY: pt.y, x: pt.x, y: pt.y };
+    this.carried = new Set(this.selected);
+    this.carryOffset = { x: 0, y: 0, lastX: pt.x, lastY: pt.y, blend: 0 };
+    this.draw();
+  }
+  moveCarry(x: number, y: number) {
+    if (!this.carry) return;
+    const pt = this.toScene(x, y);
+    this.carry.x = pt.x;
+    this.carry.y = pt.y;
+    this.draw();
+  }
+  dropReady() {
+    if (!this.carry) return false;
+    return this.carry.startY - this.carry.y > 75 || this.carry.y < 640;
+  }
+  endCarry() {
+    if (!this.carry) return;
+    this.carry = null;
     this.draw();
   }
   show(seat: number, played: DdzCard[], type: number) {
@@ -258,6 +296,31 @@ export class TeaTable {
     const gather = ease((now - this.gatherStart) / 320);
     const sway = Math.max(0, 1 - (now - this.shake) / 490);
     let moving = sway > 0 || gather < 1;
+    if (this.carry) {
+      const dx = this.carry.x - this.carry.startX;
+      const dy = this.carry.y - this.carry.startY;
+      const targetBlend = ease(clamp(-dy / 200));
+      this.carryOffset.x = dx;
+      this.carryOffset.y = dy;
+      this.carryOffset.lastX = this.carry.x;
+      this.carryOffset.lastY = this.carry.y;
+      this.carryOffset.blend += (targetBlend - this.carryOffset.blend) * 0.42;
+      if (Math.abs(targetBlend - this.carryOffset.blend) > 0.005) moving = true;
+    } else if (
+      this.carried.size &&
+      (Math.abs(this.carryOffset.x) > 0.5 || Math.abs(this.carryOffset.y) > 0.5 || this.carryOffset.blend > 0.005)
+    ) {
+      this.carryOffset.x *= 0.68;
+      this.carryOffset.y *= 0.68;
+      this.carryOffset.blend *= 0.68;
+      moving = true;
+    } else if (this.carried.size) {
+      this.carried.clear();
+      this.carryOffset = { x: 0, y: 0, lastX: 0, lastY: 0, blend: 0 };
+    }
+    const picks = this.carried.size ? [...this.carried].sort((a, b) => a - b) : [];
+    const pickRank = new Map(picks.map((idx, rank) => [idx, rank]));
+    const readyToDrop = this.dropReady();
     this.hand.forEach((p, i) => {
       const d = i - (n - 1) / 2;
       const t = ease((now - this.deal - i * 24) / 440);
@@ -267,10 +330,30 @@ export class TeaTable {
       if (t < 1 || Math.abs(l - target) > 0.005) moving = true;
       const center = T.MathUtils.lerp(this.previousX[i] ?? 0, d * step, gather);
       const a = center / Math.max(2280, w * 1.28);
-      const x = (center + Math.sin(a) * l * 51) * t;
-      const y = 746 + size * 0.7 + 770 * a * a - l * 48 + (1 - t) * 380 + 42 * Math.sin(sway * Math.PI);
-      p.material.color.set(l > 0.5 ? 0xffe29a : 0xffffff);
-      this.place(p, x, y, 920 + i * 3, size, size * 1.45, -0.19, -a + (1 - t) * 1.5 + sway * 0.07, 1.6 * (1 - t));
+      let x = (center + Math.sin(a) * l * 51) * t;
+      let y = 746 + size * 0.7 + 770 * a * a - l * 48 + (1 - t) * 380 + 42 * Math.sin(sway * Math.PI);
+      let z = 920 + i * 3;
+      let cardSize = size;
+      let tilt = -0.19;
+      let roll = -a + (1 - t) * 1.5 + sway * 0.07;
+      const rank = pickRank.get(i);
+      if (rank !== undefined) {
+        const blend = this.carryOffset.blend;
+        const count = picks.length;
+        const tightStep = Math.min(68, (w * (count > 10 ? 0.56 : 0.39) - 92) / Math.max(1, count - 1));
+        const tightSize = Math.min(132, Math.max(116, tightStep * 3.45));
+        const offset = rank - (count - 1) / 2;
+        const bundleX = this.carryOffset.lastX + offset * tightStep;
+        const bundleY = this.carryOffset.lastY;
+        x = T.MathUtils.lerp(x + this.carryOffset.x, bundleX, blend);
+        y = T.MathUtils.lerp(y + this.carryOffset.y, bundleY, blend);
+        z = T.MathUtils.lerp(z, 1040 + i * 3, blend);
+        cardSize = T.MathUtils.lerp(size, tightSize, blend);
+        tilt = T.MathUtils.lerp(tilt, -0.46, blend);
+        roll = T.MathUtils.lerp(roll, offset * 0.025, blend);
+      }
+      p.material.color.set(rank !== undefined && readyToDrop ? 0xfff3c4 : l > 0.5 ? 0xffe29a : 0xffffff);
+      this.place(p, x, y, z, cardSize, cardSize * 1.45, tilt, roll, 1.6 * (1 - t));
     });
     const m = this.pile.length;
     const run = this.type === 8 || this.type === 9,

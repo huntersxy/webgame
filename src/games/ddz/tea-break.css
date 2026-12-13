@@ -1,4 +1,4 @@
-/* 图集每行三格。每种姿势的重心和桌沿接触点不同。 */
+/* 图集每行三格。每张静图序列都有统一的暖色茶楼光影与桌沿锚点。 */
 #ddz-table [data-pose]:not(.shock) {
   background-image: var(--sprite) !important;
   background-size: 300% 300%;
@@ -13,19 +13,19 @@
     tea-settle 0.35s ease-out,
     ddz-rest 4.5s 0.35s infinite ease-in-out;
 }
-#ddz-table .ddz-actor:is([data-pose="nap"], [data-pose="chin"]):not(.shock) {
+#ddz-table .ddz-actor[data-pose="nap"]:not(.shock) {
   top: 4.8%;
   height: 51%;
   animation: tea-nap 3.2s infinite ease-in-out;
 }
-#ddz-table .ddz-actor:is([data-pose="bite"], [data-pose="chew"], [data-pose="pour"]):not(.shock) {
+#ddz-table .ddz-actor:is([data-pose="bite"], [data-pose="chew"], [data-pose="snack"]):not(.shock) {
   top: 3.4%;
   height: 49.5%;
   width: min(49.5dvh, 44vw);
   animation: tea-munch 0.45s infinite alternate ease-in-out;
 }
-#ddz-table .ddz-actor[data-pose="pour"]:not(.shock) {
-  animation: tea-pour 2.1s ease-in-out;
+#ddz-table .ddz-actor[data-pose="sip"]:not(.shock) {
+  animation: tea-pour 2.1s ease-in-out infinite;
 }
 #ddz-table .ddz-actor[data-pose="peek"]:not(.shock) {
   animation: tea-peek 5.6s ease-in-out;
@@ -33,8 +33,10 @@
 #ddz-table .ddz-actor[data-pose="tease"]:not(.shock) {
   animation: tea-tease 0.54s alternate infinite ease-in-out;
 }
-#ddz-actor-1[data-pose="tease"]:not(.shock) {
-  scale: -1 1;
+#ddz-table .ddz-actor:is([data-pose="chat_gossip"], [data-pose="chat_cheer"], [data-pose="smug"]):not(.shock) {
+  animation:
+    tea-settle 0.38s ease-out,
+    ddz-rest 4.2s 0.38s infinite ease-in-out;
 }
 .ddz-say.ddz-chat {
   z-index: 4;
@@ -452,9 +454,9 @@
   pointer-events:none;
   z-index:6;
 }
-#ddz-table .ddz-actor[data-pose="nap"]:not(.shock){
-  top:6.7%;
-  animation:tea-nap 4.4s ease-in-out infinite;
+#ddz-table .ddz-actor[data-pose="nap"]:not(.shock) {
+  top: 6.7%;
+  animation: tea-nap 4.4s ease-in-out infinite;
 }
 #ddz-table .ddz-actor[data-pose="nap"]:not(.shock)::after{
   content:"z Z";
