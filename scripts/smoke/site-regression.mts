@@ -14,7 +14,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openEdge } from '../lib/edge.mts';
 
-const ALL_ROUTES = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'campaign'] as const;
+const ALL_ROUTES = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'storm', 'campaign'] as const;
 const HEAVY_ROUTES = new Set<string>(['go', 'ddz', 'tornado']);
 
 let base = 'http://localhost:4173';
@@ -173,10 +173,10 @@ try {
     );
     if (r === 'home') {
       check(
-        '大厅显示八张封面且尚未挂载游戏',
+        '大厅显示九张封面且尚未挂载游戏',
         await ev<boolean>(`(() => {
         const covers = Array.from(document.querySelectorAll('#games img'));
-        return covers.length === 8 && covers.every(image => image.naturalWidth > 0) && !document.querySelector('.game-page');
+        return covers.length === 9 && covers.every(image => image.naturalWidth > 0) && !document.querySelector('.game-page');
       })()`),
       );
       check(

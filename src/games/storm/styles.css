@@ -1,0 +1,428 @@
+.storm-holder {
+  flex-direction: column;
+  padding: 0;
+  width: 100%;
+}
+
+.storm-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 420px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #1b3a6b;
+  user-select: none;
+  touch-action: none;
+}
+
+.storm-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.storm-hud-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.storm-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.storm-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  color: #f1f5f9;
+  font-size: 12.5px;
+  line-height: 1.2;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.storm-pill.primary {
+  background: rgba(14, 116, 144, 0.84);
+  font-weight: 700;
+}
+
+.storm-pill.timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 44px;
+  text-align: center;
+}
+
+.storm-pill.timer.urgent {
+  background: rgba(220, 38, 38, 0.9);
+  animation: storm-pulse 0.6s infinite alternate;
+}
+
+.storm-pill b.danger {
+  color: #fca5a5;
+}
+
+.storm-banner {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+  z-index: 5;
+  white-space: nowrap;
+}
+
+.storm-banner.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.storm-banner[data-tone='gold'] {
+  background: linear-gradient(90deg, #b45309, #d97706);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.45);
+}
+
+.storm-combo-wrap {
+  position: absolute;
+  top: 86px;
+  right: 14px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.storm-combo {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.storm-combo.active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.storm-floaters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.storm-floater {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-weight: 800;
+  font-size: 14px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+.storm-hud-bottom {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 4;
+}
+
+.storm-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(6px);
+  color: #e2e8f0;
+  font-size: 12px;
+  min-width: 190px;
+}
+
+.storm-tier-tag {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.storm-energy-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.storm-energy-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #38bdf8, #22d3ee);
+  transition: width 0.08s linear;
+}
+
+.storm-bottom-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.storm-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.storm-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(5px);
+  z-index: 10;
+}
+
+.storm-overlay[hidden] {
+  display: none;
+}
+
+.storm-modal {
+  width: min(460px, 100%);
+  padding: 22px 24px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #f8fafc;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.storm-modal.wide {
+  width: min(680px, 100%);
+}
+
+.storm-modal h2 {
+  margin: 8px 0;
+  font-size: 22px;
+}
+
+.storm-sub {
+  margin: 0 0 14px;
+  color: #cbd5e1;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.storm-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+
+.storm-badge.gold {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde047;
+}
+
+.storm-badge.warn {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+.storm-best-row {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.storm-modal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.storm-draft-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.storm-draft-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.storm-draft-card:hover {
+  transform: translateY(-3px);
+  background: rgba(51, 65, 85, 0.95);
+}
+
+.storm-draft-card.rarity-rare {
+  border-color: #38bdf8;
+}
+
+.storm-draft-card.rarity-epic {
+  border-color: #f59e0b;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.22);
+}
+
+.storm-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.storm-card-icon {
+  font-size: 22px;
+}
+
+.storm-card-tag {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.storm-draft-card h4 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.storm-draft-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.storm-ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.storm-ctrl-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.storm-ctrl-btns .btn {
+  flex: 1;
+}
+
+.storm-relics-list,
+.storm-leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.storm-relic-chip,
+.storm-rank-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(100, 116, 139, 0.12);
+  font-size: 12.5px;
+}
+
+.storm-rank-row.me {
+  background: rgba(14, 165, 233, 0.18);
+  font-weight: 700;
+}
+
+.storm-relic-chip.rarity-rare {
+  border-left: 3px solid #38bdf8;
+}
+
+.storm-relic-chip.rarity-epic {
+  border-left: 3px solid #f59e0b;
+}
+
+.storm-muted {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.storm-holder:is(:fullscreen, :-webkit-full-screen) {
+  background: #0f172a;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.storm-holder:is(:fullscreen, :-webkit-full-screen) .storm-stage {
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+@media (max-width: 680px) {
+  .storm-draft-grid {
+    grid-template-columns: 1fr;
+  }
+  .storm-hud-bottom {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@keyframes storm-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}

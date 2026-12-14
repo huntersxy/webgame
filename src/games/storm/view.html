@@ -1,0 +1,81 @@
+<template data-part="status"><div id="storm-status-pill" class="turn-pill">Day 1 · T1</div></template>
+<template data-part="stage">
+  <div class="canvas-holder storm-holder">
+    <div id="storm-stage" class="storm-stage">
+      <div class="storm-hud-top">
+        <div class="storm-pill-group">
+          <span id="storm-hud-day" class="storm-pill primary">第 1/7 天 · 晨曦牧场</span>
+          <span id="storm-hud-time" class="storm-pill timer">44s</span>
+        </div>
+        <div class="storm-pill-group">
+          <span class="storm-pill">我方 <b id="storm-hud-score">0</b> / <small id="storm-hud-target">850</small></span>
+          <span class="storm-pill">对手最高 <b id="storm-hud-ai">0</b></span>
+          <span class="storm-pill">💰 <b id="storm-hud-coins">0</b></span>
+        </div>
+      </div>
+
+      <div id="storm-banner" class="storm-banner" role="status"></div>
+      <div id="storm-combo-wrap" class="storm-combo-wrap"><span id="storm-hud-combo" class="storm-combo">COMBO x3</span></div>
+      <div id="storm-floaters" class="storm-floaters" aria-hidden="true"></div>
+
+      <div class="storm-hud-bottom">
+        <div class="storm-meter">
+          <span id="storm-hud-tier" class="storm-tier-tag">T1 (10/22)</span>
+          <div class="storm-energy-track"><div id="storm-energy-fill" class="storm-energy-fill"></div></div>
+        </div>
+        <div class="storm-bottom-actions">
+          <button id="storm-dash-btn" class="btn primary storm-btn" type="button">风压突进 / 甩射 (Space)</button>
+          <button id="storm-pause-btn" class="btn soft storm-btn" type="button" aria-label="暂停">⏸</button>
+          <button id="storm-fullscreen-btn" class="btn soft storm-btn" type="button" aria-label="全屏">⛶</button>
+        </div>
+      </div>
+
+      <div id="storm-overlay" class="storm-overlay"></div>
+    </div>
+  </div>
+</template>
+
+<template data-part="controls">
+  <div class="panel-block">
+    <h3>操作与流派</h3>
+    <p>移动鼠标 / 手指或使用 <b>WASD / 方向键</b> 牵引龙卷风；按 <b>Space / 右键</b> 释放风压突进或甩射漏斗中的炸药桶与碎片。</p>
+    <div class="storm-ctrl-row">
+      <label for="storm-difficulty">远征难度</label>
+      <select id="storm-difficulty">
+        <option value="normal">普通远征</option>
+        <option value="hard">高压挑战</option>
+      </select>
+    </div>
+    <div class="storm-ctrl-btns">
+      <button id="storm-restart-btn" class="btn primary" type="button">重新开始</button>
+      <button id="storm-sound-btn" class="btn soft" type="button" aria-pressed="true">音效：开</button>
+    </div>
+  </div>
+  <div class="panel-block">
+    <h3>当前肉鸽构筑</h3>
+    <div id="storm-relics-panel" class="storm-relics-list"></div>
+  </div>
+</template>
+
+<template data-part="details">
+  <div class="panel-block">
+    <h3>实时风暴榜</h3>
+    <div id="storm-leaderboard" class="storm-leaderboard"></div>
+  </div>
+  <div class="panel-block">
+    <h3>质量门槛一览</h3>
+    <p><b>T1</b>：草垛、南瓜、栅栏、绵羊、炸药桶、黄金粮仓</p>
+    <p><b>T2</b>：松树、奶牛</p>
+    <p><b>T3</b>：拖拉机、红谷仓</p>
+    <p><b>T4</b>：大风车、避雷针（低于 T4 触碰会被电击麻痹）</p>
+  </div>
+</template>
+
+<template data-part="rules">
+  <h3>7 天风暴远征</h3>
+  <p>每天限时在 3D 牧场中卷起物件壮大风力。当日结束时，<b>得分达到目标线且高于所有 AI 对手</b>即可晋级，并进入肉鸽 3 选 1 进化界面。</p>
+  <h3>对抗与博弈</h3>
+  <p><b>正面压制</b>：两股龙卷风相撞时，风力高的一方会撞飞对手并抢走分数与能量球；冲刺状态额外提升碰撞压制力。</p>
+  <p><b>黄金粮仓</b>：每局定时空降高价值黄金粮仓，带金色光柱提示，抢先卷走能瞬间拉开分差。</p>
+  <p><b>炸药桶与碎片炮台</b>：卷起红色炸药桶后立刻按 Space/右键突进，会将其高速甩向最近 AI 并造成眩晕与能量掉落！</p>
+</template>

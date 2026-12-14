@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b3a6b"/>
+      <stop offset="55%" stop-color="#4e8fd8"/>
+      <stop offset="100%" stop-color="#f6c78c"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6dbb5c"/>
+      <stop offset="100%" stop-color="#3c8343"/>
+    </linearGradient>
+    <linearGradient id="vortexP" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a5f3fc" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="vortexAI" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fecaca" stop-opacity="0.9"/>
+      <stop offset="65%" stop-color="#ef4444" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#991b1b" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#sky)"/>
+  <circle cx="515" cy="92" r="46" fill="#fff2b2" opacity="0.9"/>
+  <path d="M0 262 Q170 220 340 255 T640 245 L640 400 L0 400 Z" fill="url(#ground)"/>
+  <path d="M0 308 Q220 280 420 315 T640 302 L640 400 L0 400 Z" fill="#4f9948" opacity="0.7"/>
+  <!-- Red Barn -->
+  <g transform="translate(86 246)">
+    <rect x="0" y="18" width="58" height="40" rx="3" fill="#c9362b"/>
+    <polygon points="-6,20 29,-6 64,20" fill="#7c1d18"/>
+    <rect x="19" y="34" width="20" height="24" fill="#fff3e0"/>
+    <path d="M19 34 L39 58 M39 34 L19 58" stroke="#c9362b" stroke-width="2.5"/>
+  </g>
+  <!-- Golden Silo -->
+  <g transform="translate(310 258)">
+    <ellipse cx="20" cy="40" rx="22" ry="7" fill="#fef08a" opacity="0.5"/>
+    <rect x="6" y="8" width="28" height="32" rx="4" fill="#f59e0b"/>
+    <path d="M6 10 Q20 -8 34 10 Z" fill="#fde047"/>
+  </g>
+  <!-- AI Crimson Tornado -->
+  <g transform="translate(470 120)">
+    <ellipse cx="0" cy="186" rx="42" ry="12" fill="#991b1b" opacity="0.35"/>
+    <path d="M-58 0 C-38 56 -22 120 -8 184 L12 184 C24 120 40 56 62 0 Z" fill="url(#vortexAI)"/>
+    <ellipse cx="0" cy="18" rx="52" ry="11" fill="none" stroke="#fee2e2" stroke-width="4" opacity="0.7"/>
+    <ellipse cx="2" cy="70" rx="36" ry="8" fill="none" stroke="#fca5a5" stroke-width="3.5" opacity="0.8"/>
+    <ellipse cx="1" cy="126" rx="22" ry="6" fill="none" stroke="#fecaca" stroke-width="3" opacity="0.85"/>
+  </g>
+  <!-- Player Cyan Tornado -->
+  <g transform="translate(230 68)">
+    <ellipse cx="0" cy="242" rx="68" ry="18" fill="#0369a1" opacity="0.35"/>
+    <path d="M-86 0 C-56 76 -30 156 -12 240 L16 240 C34 156 58 76 90 0 Z" fill="url(#vortexP)"/>
+    <ellipse cx="0" cy="22" rx="78" ry="15" fill="none" stroke="#e0f2fe" stroke-width="5" opacity="0.8"/>
+    <ellipse cx="3" cy="86" rx="54" ry="11" fill="none" stroke="#bae6fd" stroke-width="4" opacity="0.85"/>
+    <ellipse cx="-2" cy="154" rx="34" ry="8" fill="none" stroke="#7dd3fc" stroke-width="3.5" opacity="0.9"/>
+    <ellipse cx="2" cy="208" rx="18" ry="5" fill="none" stroke="#e0f2fe" stroke-width="3" opacity="0.9"/>
+    <!-- Flying debris -->
+    <rect x="-78" y="96" width="16" height="12" rx="2" fill="#facc15" transform="rotate(-24 -70 102)"/>
+    <circle cx="72" cy="132" r="9" fill="#f97316"/>
+    <ellipse cx="-52" cy="170" rx="12" ry="8" fill="#ffffff" transform="rotate(18 -52 170)"/>
+  </g>
+  <!-- Title badge -->
+  <g transform="translate(22 22)">
+    <rect width="162" height="36" rx="18" fill="#0f172a" fill-opacity="0.72"/>
+    <text x="81" y="24" text-anchor="middle" fill="#e0f2fe" font-family="sans-serif" font-size="16" font-weight="700">3D 肉鸽对抗</text>
+  </g>
+</svg>

@@ -4,6 +4,7 @@ import go from './art/go.webp';
 import gomoku from './art/gomoku.webp';
 import junqi from './art/junqi.webp';
 import othello from './art/othello.webp';
+import storm from './art/storm.svg';
 import tornado from './art/tornado.webp';
 import xiangqi from './art/xiangqi.webp';
 import type { GameModule } from './game';
@@ -53,6 +54,13 @@ export const games = {
     description: '卷起农场，席卷世界',
     cover: tornado,
     load: () => import('../games/tornado/page'),
+  },
+  storm: {
+    title: '风暴牧场 3D',
+    category: '休闲闯关',
+    description: '3D 龙卷风肉鸽远征，与 AI 争锋',
+    cover: storm,
+    load: () => import('../games/storm/page'),
   },
   campaign: {
     title: '五子棋战役',
