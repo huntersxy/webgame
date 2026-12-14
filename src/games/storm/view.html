@@ -1,81 +1,135 @@
-<template data-part="status"><div id="storm-status-pill" class="turn-pill">Day 1 · T1</div></template>
+<template data-part="status">
+  <div id="storm-status-pill" class="turn-pill">
+    <span id="storm-lives" class="storm-hearts">♥♥♥</span> · <span id="storm-tier">Lv.1 微风旋涡</span>
+  </div>
+</template>
+
 <template data-part="stage">
-  <div class="canvas-holder storm-holder">
-    <div id="storm-stage" class="storm-stage">
-      <div class="storm-hud-top">
-        <div class="storm-pill-group">
-          <span id="storm-hud-day" class="storm-pill primary">第 1/7 天 · 晨曦牧场</span>
-          <span id="storm-hud-time" class="storm-pill timer">44s</span>
-        </div>
-        <div class="storm-pill-group">
-          <span class="storm-pill">我方 <b id="storm-hud-score">0</b> / <small id="storm-hud-target">850</small></span>
-          <span class="storm-pill">对手最高 <b id="storm-hud-ai">0</b></span>
-          <span class="storm-pill">💰 <b id="storm-hud-coins">0</b></span>
-        </div>
+  <div class="canvas-holder storm-holder" id="storm-holder">
+    <div class="storm-canvas-wrap" id="storm-canvas-wrap"></div>
+    <div class="storm-labels" id="storm-labels" aria-hidden="true"></div>
+    <div class="storm-damage-vignette" id="storm-damage-vignette" aria-hidden="true"></div>
+
+    <!-- 顶部半透明悬浮 HUD（大屏沉浸无遮挡） -->
+    <div class="storm-hud-float">
+      <div class="storm-hud-group">
+        <span class="storm-pill score-pill">
+          积分 <strong id="storm-score">120</strong>
+          <small id="storm-next-skill">下个技能 350</small>
+          <span class="storm-skill-track"><span id="storm-skill-bar" class="storm-skill-fill"></span></span>
+        </span>
+        <span class="storm-pill">存活 <strong id="storm-elapsed">00:00</strong></span>
+        <span class="storm-pill">建筑 <strong id="storm-buildings">0/0</strong></span>
+        <span class="storm-pill">吞噬AI <strong id="storm-devoured">0</strong></span>
       </div>
-
-      <div id="storm-banner" class="storm-banner" role="status"></div>
-      <div id="storm-combo-wrap" class="storm-combo-wrap"><span id="storm-hud-combo" class="storm-combo">COMBO x3</span></div>
-      <div id="storm-floaters" class="storm-floaters" aria-hidden="true"></div>
-
-      <div class="storm-hud-bottom">
-        <div class="storm-meter">
-          <span id="storm-hud-tier" class="storm-tier-tag">T1 (10/22)</span>
-          <div class="storm-energy-track"><div id="storm-energy-fill" class="storm-energy-fill"></div></div>
-        </div>
-        <div class="storm-bottom-actions">
-          <button id="storm-dash-btn" class="btn primary storm-btn" type="button">风压突进 / 甩射 (Space)</button>
-          <button id="storm-pause-btn" class="btn soft storm-btn" type="button" aria-label="暂停">⏸</button>
-          <button id="storm-fullscreen-btn" class="btn soft storm-btn" type="button" aria-label="全屏">⛶</button>
-        </div>
+      <div class="storm-hud-actions">
+        <button type="button" class="storm-mini-btn" id="storm-fs-land" title="横屏全屏">🖥️ 横屏全屏</button>
+        <button type="button" class="storm-mini-btn" id="storm-fs-port" title="竖屏全屏">📱 竖屏全屏</button>
+        <button type="button" class="storm-mini-btn" id="storm-mute-btn" title="音效开关">🔊 音效</button>
+        <button type="button" class="storm-mini-btn" id="storm-pause-btn" title="暂停">⏸</button>
       </div>
+    </div>
 
-      <div id="storm-overlay" class="storm-overlay"></div>
+    <div class="storm-combo-badge hidden" id="storm-combo">连击 ×2</div>
+
+    <!-- 全屏浮层切换条 -->
+    <div class="storm-fs-controls hidden" id="storm-fs-controls">
+      <button type="button" id="storm-fs-switch-land">横屏</button>
+      <button type="button" id="storm-fs-switch-port">竖屏</button>
+      <button type="button" id="storm-fs-exit">退出全屏</button>
+    </div>
+
+    <!-- 左下角冲刺槽 -->
+    <div class="storm-dash-dock">
+      <div class="storm-energy-track"><div id="storm-energy-fill" class="storm-energy-fill"></div></div>
+      <button type="button" class="storm-dash-btn" id="storm-dash-btn">⚡ 突进 (Space)</button>
+    </div>
+
+    <!-- 右下角 320m 超大牧场雷达 -->
+    <div class="storm-minimap-wrap" aria-label="牧场雷达">
+      <canvas id="storm-minimap" width="148" height="148"></canvas>
+      <div class="storm-minimap-legend">
+        <span><i class="dot-edible"></i>可吃AI</span>
+        <span><i class="dot-danger"></i>高分威胁</span>
+        <span><i class="dot-silo"></i>金仓</span>
+      </div>
+    </div>
+
+    <!-- 标题开局蒙层 -->
+    <div class="storm-overlay" id="storm-title-overlay">
+      <div class="storm-modal">
+        <h2>🌪️ 风暴牧场 3D · 无尽开放版</h2>
+        <p class="storm-modal-lead">
+          探索 <strong>320m × 320m</strong> 五大规划牧场区！建筑与地标均为一次性不可再生资源，地图会持续刷新低分 AI 旋风供你狩猎成长；避开红色高分霸主，积分达标随时三选一肉鸽进化，无倒计时想玩多久玩多久。
+        </p>
+        <div class="storm-diff-row">
+          <button type="button" class="storm-diff-btn active" data-storm-diff="normal">标准探索</button>
+          <button type="button" class="storm-diff-btn" data-storm-diff="hard">狂风猎杀</button>
+        </div>
+        <button type="button" class="storm-primary-btn" id="storm-start-btn">开始席卷牧场</button>
+      </div>
+    </div>
+
+    <!-- 积分达标三选一肉鸽技能弹窗 -->
+    <div class="storm-overlay hidden" id="storm-draft-overlay">
+      <div class="storm-modal storm-draft-modal">
+        <h2 id="storm-draft-title">积分达标！选择一项风暴技能</h2>
+        <p class="storm-modal-lead">选择后立即生效，继续你的无尽狂风之旅</p>
+        <div class="storm-draft-cards" id="storm-draft-cards"></div>
+      </div>
+    </div>
+
+    <!-- 暂停蒙层 -->
+    <div class="storm-overlay hidden" id="storm-pause-overlay">
+      <div class="storm-modal">
+        <h2>游戏已暂停</h2>
+        <button type="button" class="storm-primary-btn" id="storm-resume-btn">继续游戏</button>
+      </div>
+    </div>
+
+    <!-- 生命归零结算蒙层 -->
+    <div class="storm-overlay hidden" id="storm-gameover-overlay">
+      <div class="storm-modal">
+        <h2>🌪️ 风暴消散</h2>
+        <div class="storm-gameover-stats" id="storm-gameover-stats"></div>
+        <button type="button" class="storm-primary-btn" id="storm-gameover-retry">再来一局</button>
+      </div>
     </div>
   </div>
 </template>
 
 <template data-part="controls">
   <div class="panel-block">
-    <h3>操作与流派</h3>
-    <p>移动鼠标 / 手指或使用 <b>WASD / 方向键</b> 牵引龙卷风；按 <b>Space / 右键</b> 释放风压突进或甩射漏斗中的炸药桶与碎片。</p>
-    <div class="storm-ctrl-row">
-      <label for="storm-difficulty">远征难度</label>
-      <select id="storm-difficulty">
-        <option value="normal">普通远征</option>
-        <option value="hard">高压挑战</option>
-      </select>
-    </div>
+    <h3>操作与全屏</h3>
+    <p>使用 <b>WASD / 方向键</b>，或在画面内按住鼠标 / 触屏拖拽移动；按 <b>Space / 右键</b> 释放风能突进。</p>
+    <p>右上角支持一键切换 <b>横屏全屏</b> 与 <b>竖屏全屏</b>，大屏享有原生超宽广角视野。</p>
     <div class="storm-ctrl-btns">
-      <button id="storm-restart-btn" class="btn primary" type="button">重新开始</button>
-      <button id="storm-sound-btn" class="btn soft" type="button" aria-pressed="true">音效：开</button>
+      <button type="button" class="btn primary" id="storm-restart-btn">重新开始</button>
     </div>
   </div>
   <div class="panel-block">
-    <h3>当前肉鸽构筑</h3>
-    <div id="storm-relics-panel" class="storm-relics-list"></div>
+    <h3>已激活肉鸽技能</h3>
+    <div class="storm-relics-bar" id="storm-relics-bar"></div>
   </div>
 </template>
 
 <template data-part="details">
   <div class="panel-block">
-    <h3>实时风暴榜</h3>
-    <div id="storm-leaderboard" class="storm-leaderboard"></div>
-  </div>
-  <div class="panel-block">
-    <h3>质量门槛一览</h3>
-    <p><b>T1</b>：草垛、南瓜、栅栏、绵羊、炸药桶、黄金粮仓</p>
-    <p><b>T2</b>：松树、奶牛</p>
-    <p><b>T3</b>：拖拉机、红谷仓</p>
-    <p><b>T4</b>：大风车、避雷针（低于 T4 触碰会被电击麻痹）</p>
+    <h3>五大规划牧场区</h3>
+    <p><b>中央丰收广场</b>：黄金粮仓 + 4 座对称红谷仓</p>
+    <p><b>西区围栏牧场</b>：4 座围栏羊群/奶牛牧场</p>
+    <p><b>东区南瓜种植园</b>：规整南瓜/干草田 + 双排松树林</p>
+    <p><b>北区风车高地</b>：双排大风车阵列 + 山脊粮仓</p>
+    <p><b>南区工业雷电区</b>：仓库、拖拉机、炸药桶与避雷塔</p>
   </div>
 </template>
 
 <template data-part="rules">
-  <h3>7 天风暴远征</h3>
-  <p>每天限时在 3D 牧场中卷起物件壮大风力。当日结束时，<b>得分达到目标线且高于所有 AI 对手</b>即可晋级，并进入肉鸽 3 选 1 进化界面。</p>
-  <h3>对抗与博弈</h3>
-  <p><b>正面压制</b>：两股龙卷风相撞时，风力高的一方会撞飞对手并抢走分数与能量球；冲刺状态额外提升碰撞压制力。</p>
-  <p><b>黄金粮仓</b>：每局定时空降高价值黄金粮仓，带金色光柱提示，抢先卷走能瞬间拉开分差。</p>
-  <p><b>炸药桶与碎片炮台</b>：卷起红色炸药桶后立刻按 Space/右键突进，会将其高速甩向最近 AI 并造成眩晕与能量掉落！</p>
+  <h3>无尽开放 PVE 规则</h3>
+  <p>无倒计时限制，想玩多久玩多久。地图中的建筑与农作物均为<b>一次性不可再生资源</b>，吞噬后不会刷新；地图会持续刷新<b>低分 AI 旋风</b>作为可再生猎物。</p>
+  <h3>吃低分 AI / 碰高分掉命</h3>
+  <p><b>绿色光环 AI</b>：积分低于或等于你，触碰即可直接吞噬赚取大量积分与成长。</p>
+  <p><b>红色光环 AI</b>：积分高于你，触碰会扣除 1 点生命值并弹开（随后获得短暂无敌保护）。</p>
+  <h3>积分里程碑肉鸽</h3>
+  <p>每次积分达到进度条目标即可触发三选一风暴进化，包含增加生命上限并回血的「风暴之心」、破片风炮、静电风暴等 13 种构筑技能。</p>
 </template>

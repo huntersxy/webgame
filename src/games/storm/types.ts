@@ -1,10 +1,10 @@
 /* ────────────────────────────────────────────────────────────
- *  games/storm/types.ts — 风暴牧场 3D 核心类型定义
+ *  games/storm/types.ts — 风暴牧场 3D（超大开放地图无尽肉鸽版）类型定义
  * ──────────────────────────────────────────────────────────── */
 
 export type DifficultyMode = 'normal' | 'hard';
 
-export type GamePhase = 'title' | 'playing' | 'paused' | 'draft' | 'day-clear' | 'victory' | 'defeat';
+export type GamePhase = 'title' | 'playing' | 'paused' | 'draft' | 'gameover';
 
 export type PropKind =
   | 'hay'
@@ -50,6 +50,8 @@ export interface PropEntity {
   consumed: boolean;
   wanderTimer: number;
   wanderAngle: number;
+  homeX: number;
+  homeZ: number;
   golden?: boolean;
 }
 
@@ -96,7 +98,7 @@ export interface LightningBoltEvent {
   age: number;
 }
 
-export type AIPersonality = 'forager' | 'hunter' | 'harasser' | 'boss';
+export type AIPersonality = 'prey' | 'forager' | 'hunter' | 'boss';
 
 export interface TornadoState {
   id: string;
@@ -125,11 +127,11 @@ export interface TornadoState {
   aiDecisionTimer: number;
   aiTargetX: number;
   aiTargetZ: number;
+  alive: boolean;
 }
 
 export type RelicRarity = 'common' | 'rare' | 'epic';
-
-export type RelicSynergy = 'growth' | 'combat' | 'mobility';
+export type RelicSynergy = 'growth' | 'combat' | 'mobility' | 'survival';
 
 export type RelicId =
   | 'vacuum_vortex'
@@ -143,7 +145,8 @@ export type RelicId =
   | 'jet_stream'
   | 'eye_of_storm'
   | 'static_field'
-  | 'magnet_core';
+  | 'magnet_core'
+  | 'storm_heart';
 
 export interface RelicDef {
   id: RelicId;
@@ -170,41 +173,5 @@ export interface PlayerMods {
   goldenBonusMul: number;
   staticInterval: number;
   magnetRange: number;
-}
-
-export interface DayAIConfig {
-  name: string;
-  personality: AIPersonality;
-  color: number;
-  accent: number;
-  startPower: number;
-  speedScale: number;
-  aggression: number;
-}
-
-export interface DayConfig {
-  day: number;
-  title: string;
-  subtitle: string;
-  duration: number;
-  targetScore: number;
-  skyTop: number;
-  skyHorizon: number;
-  sunColor: number;
-  sunIntensity: number;
-  fogColor: number;
-  ambientColor: number;
-  propCount: number;
-  goldenInterval: number;
-  hazardCount: number;
-  ais: DayAIConfig[];
-}
-
-export interface RunSummary {
-  day: number;
-  totalScore: number;
-  coins: number;
-  bestDay: number;
-  bestScore: number;
-  relics: Partial<Record<RelicId, number>>;
+  bonusLives: number;
 }
