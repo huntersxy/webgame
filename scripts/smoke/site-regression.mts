@@ -7,14 +7,44 @@
  *    · Service Worker 已注册、预缓存已写入（离线仍可开局）
  *    · 全程无未捕获异常
  *
- *  用法：node --experimental-strip-types scripts/smoke/site-regression.mts [url]（默认 http://localhost:4173）
- *  退出码 0 = 全部通过。
+ *  用法：node --experimental-strip-types scripts/smoke/site-regression.mts [url] [--routes=home,othello] [--skip-heavy] [--skip-pwa]
+ *        默认 url 为 http://localhost:4173；退出码 0 = 全部通过。
  * ──────────────────────────────────────────────────────────── */
 
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openEdge } from '../lib/edge.mts';
 
-const base = process.argv[2] || 'http://localhost:4173';
+const ALL_ROUTES = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'campaign'] as const;
+const HEAVY_ROUTES = new Set<string>(['go', 'ddz', 'tornado']);
+
+let base = 'http://localhost:4173';
+let skipHeavy = false;
+let skipPwa = false;
+let routeFilter: string[] | null = null;
+
+for (const arg of process.argv.slice(2)) {
+  if (arg === '--skip-heavy') {
+    skipHeavy = true;
+  } else if (arg === '--skip-pwa') {
+    skipPwa = true;
+  } else if (arg.startsWith('--routes=')) {
+    routeFilter = arg
+      .slice('--routes='.length)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else if (!arg.startsWith('-')) {
+    base = arg;
+  }
+}
+
+const routes = (routeFilter ?? [...ALL_ROUTES]).filter((r) => {
+  if (!(ALL_ROUTES as readonly string[]).includes(r)) {
+    console.warn(`忽略未知路由: ${r}`);
+    return false;
+  }
+  return !(skipHeavy && HEAVY_ROUTES.has(r));
+});
 
 type ViewState =
   | { active: boolean; kind: 'flash'; hasPlayer: boolean; statusText: string; painted: null }
@@ -51,11 +81,15 @@ try {
   await rpc('Log.enable');
   await rpc('Page.enable');
   await rpc('Page.navigate', { url: `${base}/#/` });
-  await sleep(2500);
+  const bootDeadline = Date.now() + 5000;
+  while (Date.now() < bootDeadline) {
+    const booted = await ev<boolean>("!!document.querySelector('#view-home.active, .view.active')").catch(() => false);
+    if (booted) break;
+    await sleep(150);
+  }
 
-  // ── 九款游戏路由逐个进一遍，确认视图激活且画布有内容 ──
-  console.log('== 大厅和游戏路由 ==');
-  const routes = ['home', 'gomoku', 'go', 'xiangqi', 'othello', 'junqi', 'ddz', 'tornado', 'campaign'];
+  // ── 逐个进入待测路由，确认视图激活且画布有内容 ──
+  console.log(`== 大厅和游戏路由（${routes.join(', ')}）==`);
   const evSafe = async <T,>(expr: string): Promise<T | null> => {
     try {
       return await ev<T>(expr);
@@ -65,20 +99,21 @@ try {
   };
   for (const r of routes) {
     await evSafe(`location.hash = '#/${r}'`);
-    // 围棋/斗地主加载引擎；龙卷风页要下载并初始化 Flash 播放器内核，都要多等
+    // 围棋/斗地主加载引擎；龙卷风页要下载并初始化 Flash 播放器内核，采用条件轮询减少无效等待
     if (r === 'tornado') {
       // 播放器元素出现只说明运行时起来了，SWF 还在下载；等状态行清空才算就绪
-      for (let i = 0; i < 90; i++) {
+      const tornadoDeadline = Date.now() + 90_000;
+      while (Date.now() < tornadoDeadline) {
         const ready = await evSafe(`(() => {
           const p = document.querySelector('#t-stage ruffle-player');
           const s = document.getElementById('t-status');
           return !!p && (!s || s.classList.contains('hidden'));
         })()`);
         if (ready) break;
-        await sleep(1000);
+        await sleep(300);
       }
     } else {
-      await sleep(r === 'go' || r === 'ddz' ? 2200 : 900);
+      await sleep(120);
     }
     const stateExpr = `(() => {
       const v = document.getElementById('view-${r}');
@@ -124,8 +159,8 @@ try {
     if (r !== 'tornado') {
       const deadline = Date.now() + (r === 'go' || r === 'ddz' ? 6000 : 4500);
       while (!cond(st) && Date.now() < deadline) {
-        await sleep(400);
-        await evSafe(`location.hash = '#/${r}'`);
+        await sleep(200);
+        if (!st?.active) await evSafe(`location.hash = '#/${r}'`);
         st = await readState();
       }
     }
@@ -169,25 +204,27 @@ try {
   }
 
   // ── PWA 离线能力：Service Worker 已注册且预缓存就绪 ──
-  console.log('== PWA 离线能力 ==');
-  const pwa = JSON.parse(
-    await ev<string>(`(async () => {
-    const reg = await navigator.serviceWorker.getRegistration();
-    let cacheNames = [];
-    try { cacheNames = await caches.keys(); } catch {}
-    let precached = 0;
-    for (const n of cacheNames) {
-      try { precached += (await (await caches.open(n)).keys()).length; } catch {}
-    }
-    return JSON.stringify({
-      swRegistered: !!reg, scope: reg?.scope ?? null,
-      caches: cacheNames.length, entries: precached,
-    });
-  })()`),
-  );
-  check('Service Worker 已注册', pwa.swRegistered, JSON.stringify(pwa));
-  check('首次缓存和切换路由未重载页面', documentLoads === 1, `loads=${documentLoads}`);
-  check('预缓存已写入（离线可开）', pwa.entries > 10, `entries=${pwa.entries}`);
+  if (!skipPwa) {
+    console.log('== PWA 离线能力 ==');
+    const pwa = JSON.parse(
+      await ev<string>(`(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      let cacheNames = [];
+      try { cacheNames = await caches.keys(); } catch {}
+      let precached = 0;
+      for (const n of cacheNames) {
+        try { precached += (await (await caches.open(n)).keys()).length; } catch {}
+      }
+      return JSON.stringify({
+        swRegistered: !!reg, scope: reg?.scope ?? null,
+        caches: cacheNames.length, entries: precached,
+      });
+    })()`),
+    );
+    check('Service Worker 已注册', pwa.swRegistered, JSON.stringify(pwa));
+    check('首次缓存和切换路由未重载页面', documentLoads === 1, `loads=${documentLoads}`);
+    check('预缓存已写入（离线可开）', pwa.entries > 10, `entries=${pwa.entries}`);
+  }
 
   // ── 构建产物完整性 ──
   console.log('== 产物 ==');

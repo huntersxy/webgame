@@ -100,158 +100,166 @@ function dropInertOrtWasm(): Plugin {
   };
 }
 
-export default defineConfig({
-  build: {
-    target: 'es2022',
-    outDir: 'dist',
-    // hidden：仍产出 .map 供本地与 DevTools 排查，但 JS 里不写
-    // sourceMappingURL——生产站不因此暴露可直接下载的源码，
-    // 静态部署时可以排除 .map。
-    sourcemap: 'hidden',
-    // Oxc 压缩器（Rust 实现），比 esbuild 更快且压缩率略好
-    minify: 'oxc',
-  },
-  worker: {
-    format: 'es',
-  },
-  plugins: [
-    // ── 预压缩（两档，因为 wasm 的性价比拐点明显更低）────────────────────
-    // 产物同时带 .br 与 .gz：nginx 用 brotli_static / gzip_static 直接下发，
-    // 省掉每次请求的运行时压缩；没有 brotli 模块的环境还能退回 gzip。
+export default defineConfig(({ mode }) => {
+  const isFast = mode === 'fast' || process.env.FAST_BUILD === '1';
 
-    // ① 代码与小文本：brotli q=11。文件小、收益大（510KB 的 JS 块 → 58KB），
-    //    慢一点也完全值得。
-    compression({
-      include: /\.(html|xml|css|json|js|mjs|svg|yaml|yml|toml)$/i,
-      algorithms: [
-        ['brotliCompress', { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }],
-        ['gzip', { level: 9 }],
-      ],
-      threshold: 1024,
-      exclude: NOT_WORTH_COMPRESSING,
-      skipIfLargerOrEqual: true,
-    }),
+  return {
+    build: {
+      target: 'es2022',
+      outDir: 'dist',
+      // hidden：仍产出 .map 供本地与 DevTools 排查，但 JS 里不写
+      // sourceMappingURL——生产站不因此暴露可直接下载的源码，
+      // 静态部署时可以排除 .map。快速验证模式（--mode fast / FAST_BUILD=1）跳过 sourcemap。
+      sourcemap: isFast ? false : 'hidden',
+      // Oxc 压缩器（Rust 实现），比 esbuild 更快且压缩率略好
+      minify: 'oxc',
+    },
+    worker: {
+      format: 'es',
+    },
+    plugins: [
+      ...(isFast
+        ? []
+        : [
+            // ── 预压缩（两档，因为 wasm 的性价比拐点明显更低）────────────────────
+            // 产物同时带 .br 与 .gz：nginx 用 brotli_static / gzip_static 直接下发，
+            // 省掉每次请求的运行时压缩；没有 brotli 模块的环境还能退回 gzip。
 
-    // ② WASM：brotli q=9。实测 q=11 相对 q=9 只多省 3~7 个百分点，却要多花
-    //    十几秒构建时间（egar.wasm 单文件 q=11 要 4.1s、q=9 只要 0.27s），
-    //    而 wasm 压缩本身是收益最大的一类（rapfi-single.wasm 1192KB → 286KB）。
-    compression({
-      include: /\.wasm$/i,
-      algorithms: [
-        ['brotliCompress', { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 9 } }],
-        ['gzip', { level: 9 }],
-      ],
-      threshold: 1024,
-      skipIfLargerOrEqual: true,
-    }),
-    VitePWA({
-      strategies: 'generateSW',
-      registerType: 'prompt',
-      injectRegister: null,
-      manifestFilename: 'manifest.webmanifest',
-      // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/shared/assets/ 里带哈希的
-      // 构建产物（恶魔头像就在那儿）；而 public/ 下的图标已被上面的 png glob 覆盖。
-      manifest: {
-        id: '/',
-        name: '汐兮雨的小鱼池',
-        short_name: '小鱼池',
-        description:
-          '免注册、无广告、可离线运行的网页游戏平台：五子棋、围棋、中国象棋、黑白棋、军棋与休闲小游戏，AI 全部在浏览器本地计算。',
-        lang: 'zh-CN',
-        dir: 'ltr',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        display_override: ['standalone', 'minimal-ui', 'browser'],
-        orientation: 'any',
-        background_color: '#edf6ff',
-        theme_color: '#416fd5',
-        categories: ['games', 'entertainment'],
-        icons: pwaIcons,
-      },
-      workbox: {
-        // 预缓存应用外壳：HTML / JS / CSS / SVG / 核心图片。
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-        globIgnores: [
-          '**/*.map',
-          'sw.js',
-          'workbox-*.js',
-          // 斗地主 36 张台词动作图集已带内容哈希，走按需 CacheFirst，不阻塞 SW 安装与版本切换。
-          'assets/c*_s*.webp',
-          // 这四个会被插件**自动**加入预缓存（manifest.icons 里声明的图标 + manifest
-          // 本身），glob 再匹配一次就会各来一遍。这里显式挡掉，保证清单零重复。
-          ...pwaIcons.map(({ src }) => src),
-          'manifest.webmanifest',
-          ...RUNTIME_DIRS.map((d) => `${d}/**`),
-        ],
-        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
-        // 单页应用：任何导航请求回落到预缓存好的 index.html。
-        // 路由本身走 hash，不依赖服务器重写。
-        navigateFallback: '/index.html',
-        cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        // 不在 SW 线程安装期强行 skipWaiting，避免刷新旧 index.html 时新 SW 抢先删除旧入口 JS；
-        // 改由已正常启动的页面（src/app/pwa.ts）在安全时机主动发送 SKIP_WAITING 并自动刷新。
-        skipWaiting: false,
-        runtimeCaching: [
-          {
-            // 带内容哈希的斗地主专属立绘图集：首访缓存，换版自动生成新哈希 URL。
-            urlPattern: ddzPosePattern,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'pond-ddz-poses',
-              expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            // 按版本路径管理的重型引擎二进制（ONNX / WASM / NNUE / SWF）
-            urlPattern: engineAssetPattern,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'pond-engine-assets',
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            // 未带哈希的游戏牌面/配置资源：离线走缓存，在线自动后台校验刷新
-            urlPattern: gameAssetPattern,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'pond-game-assets',
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-          {
-            // 音频（恶魔主题 BGM 3.2MB、斗地主牌桌 BGM 2.1MB）：
-            // 离线优先，在线静默校验更新
-            urlPattern: /\.(m4a|mp3)$/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'pond-media',
-              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
-      },
-      devOptions: { enabled: false },
-    }),
+            // ① 代码与小文本：brotli q=11。文件小、收益大（510KB 的 JS 块 → 58KB），
+            //    慢一点也完全值得。
+            compression({
+              include: /\.(html|xml|css|json|js|mjs|svg|yaml|yml|toml)$/i,
+              algorithms: [
+                ['brotliCompress', { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }],
+                ['gzip', { level: 9 }],
+              ],
+              threshold: 1024,
+              exclude: NOT_WORTH_COMPRESSING,
+              skipIfLargerOrEqual: true,
+            }),
 
-    // ── 死资产剔除：ort-wasm 兜底拷贝（约 20MB），详见函数注释 ──
-    dropInertOrtWasm(),
-    noCacheEntryDocs(),
-  ],
-  server: {
-    port: 5173,
-    // 不自动开浏览器：本机常有正在使用的窗口，自动弹出会打断手上的事。
-    open: false,
-    headers: crossOriginIsolationHeaders,
-  },
-  preview: {
-    port: 4173,
-    headers: crossOriginIsolationHeaders,
-  },
+            // ② WASM：brotli q=9。实测 q=11 相对 q=9 只多省 3~7 个百分点，却要多花
+            //    十几秒构建时间（egar.wasm 单文件 q=11 要 4.1s、q=9 只要 0.27s），
+            //    而 wasm 压缩本身是收益最大的一类（rapfi-single.wasm 1192KB → 286KB）。
+            compression({
+              include: /\.wasm$/i,
+              algorithms: [
+                ['brotliCompress', { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 9 } }],
+                ['gzip', { level: 9 }],
+              ],
+              threshold: 1024,
+              skipIfLargerOrEqual: true,
+            }),
+          ]),
+      VitePWA({
+        strategies: 'generateSW',
+        registerType: 'prompt',
+        injectRegister: null,
+        manifestFilename: 'manifest.webmanifest',
+        // 不用 includeAssets：它是相对 public/ 解析的，够不到 src/shared/assets/ 里带哈希的
+        // 构建产物（恶魔头像就在那儿）；而 public/ 下的图标已被上面的 png glob 覆盖。
+        manifest: {
+          id: '/',
+          name: '汐兮雨的小鱼池',
+          short_name: '小鱼池',
+          description:
+            '免注册、无广告、可离线运行的网页游戏平台：五子棋、围棋、中国象棋、黑白棋、军棋与休闲小游戏，AI 全部在浏览器本地计算。',
+          lang: 'zh-CN',
+          dir: 'ltr',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          display_override: ['standalone', 'minimal-ui', 'browser'],
+          orientation: 'any',
+          background_color: '#edf6ff',
+          theme_color: '#416fd5',
+          categories: ['games', 'entertainment'],
+          icons: pwaIcons,
+        },
+        workbox: {
+          // 预缓存应用外壳：HTML / JS / CSS / SVG / 核心图片。
+          globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+          globIgnores: [
+            '**/*.map',
+            'sw.js',
+            'workbox-*.js',
+            // 斗地主 36 张台词动作图集已带内容哈希，走按需 CacheFirst，不阻塞 SW 安装与版本切换。
+            'assets/c*_s*.webp',
+            // 这四个会被插件**自动**加入预缓存（manifest.icons 里声明的图标 + manifest
+            // 本身），glob 再匹配一次就会各来一遍。这里显式挡掉，保证清单零重复。
+            ...pwaIcons.map(({ src }) => src),
+            'manifest.webmanifest',
+            ...RUNTIME_DIRS.map((d) => `${d}/**`),
+          ],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          // 单页应用：任何导航请求回落到预缓存好的 index.html。
+          // 路由本身走 hash，不依赖服务器重写。
+          navigateFallback: '/index.html',
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          // 不在 SW 线程安装期强行 skipWaiting，避免刷新旧 index.html 时新 SW 抢先删除旧入口 JS；
+          // 改由已正常启动的页面（src/app/pwa.ts）在安全时机主动发送 SKIP_WAITING 并自动刷新。
+          skipWaiting: false,
+          runtimeCaching: [
+            {
+              // 带内容哈希的斗地主专属立绘图集：首访缓存，换版自动生成新哈希 URL。
+              urlPattern: ddzPosePattern,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'pond-ddz-poses',
+                expiration: { maxEntries: 64, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // 按版本路径管理的重型引擎二进制（ONNX / WASM / NNUE / SWF）
+              urlPattern: engineAssetPattern,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'pond-engine-assets',
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // 未带哈希的游戏牌面/配置资源：离线走缓存，在线自动后台校验刷新
+              urlPattern: gameAssetPattern,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'pond-game-assets',
+                expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              // 音频（恶魔主题 BGM 3.2MB、斗地主牌桌 BGM 2.1MB）：
+              // 离线优先，在线静默校验更新
+              urlPattern: /\.(m4a|mp3)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'pond-media',
+                expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
+        },
+        devOptions: { enabled: false },
+      }),
+
+      // ── 死资产剔除：ort-wasm 兜底拷贝（约 20MB），详见函数注释 ──
+      dropInertOrtWasm(),
+      noCacheEntryDocs(),
+    ],
+    server: {
+      port: 5173,
+      // 不自动开浏览器：本机常有正在使用的窗口，自动弹出会打断手上的事。
+      open: false,
+      headers: crossOriginIsolationHeaders,
+    },
+    preview: {
+      port: 4173,
+      headers: crossOriginIsolationHeaders,
+    },
+  };
 });

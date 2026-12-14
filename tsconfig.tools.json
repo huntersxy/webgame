@@ -5,7 +5,9 @@
     "types": ["node"],
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "erasableSyntaxOnly": true
+    "erasableSyntaxOnly": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tools.tsbuildinfo"
   },
   "include": ["vite.config.ts", "scripts/**/*.ts", "scripts/**/*.mts"]
 }
